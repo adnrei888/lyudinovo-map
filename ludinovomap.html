@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="origin">
+    <title>ЛЮДИНОВО • МОНИТОРИНГ — Карта проблем и Архив</title>
+    <!-- Надежный CDN jsdelivr, который работает в РФ без сбоев -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css" />
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+        body { background: #f3f4f6; color: #1f2937; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+        /* 1. ВЕРХНЯЯ ЧЕРНАЯ ШАПКА */
+        .topbar {
+            background: #14171a; color: #fff; height: 50px; padding: 0 20px;
+            display: flex; align-items: center; justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3); z-index: 2000; flex-shrink: 0;
+        }
+        .topbar-left { font-size: 12px; color: #9ca3af; }
+        .topbar-logo { font-size: 18px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #fff; }
+        .topbar-icons { display: flex; gap: 10px; align-items: center; }
+        .icon-btn {
+            width: 30px; height: 30px; border-radius: 6px; background: #272b30; color: #d1d5db;
+            display: flex; align-items: center; justify-content: center; text-decoration: none;
+            font-size: 14px; transition: 0.2s; cursor: pointer; border: 1px solid #374151;
+        }
+        .icon-btn:hover { background: #374151; color: #fff; }
+        .icon-btn.gold { background: #eab308; color: #14171a; border-color: #eab308; font-weight: bold; }
+
+        /* ОСНОВНОЙ КОНТЕЙНЕР (3 КОЛОНКИ) */
+        .layout {
+            display: grid;
+            grid-template-columns: 245px 1fr 290px;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* 2. ЛЕВАЯ БОКОВАЯ ПАНЕЛЬ */
+        .sidebar-left {
+            background: #ffffff; border-right: 1px solid #e5e7eb;
+            display: flex; flex-direction: column; justify-content: space-between;
+            padding: 16px 12px; overflow-y: auto;
+        }
+        .nav-group-title {
+            font-size: 12px; font-weight: 700; color: #6b7280; padding: 8px 10px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .nav-list { list-style: none; margin-bottom: 12px; }
+        .nav-item {
+            padding: 9px 12px; font-size: 13px; color: #374151; border-radius: 6px;
+            cursor: pointer; transition: 0.15s; margin-bottom: 3px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .nav-item:hover { background: #f3f4f6; color: #111827; }
+        .nav-item.active { background: #d1fae5; color: #065f46; font-weight: 600; }
+        .nav-item.archive-tab {
+            background: #eff6ff; color: #1e40af; font-weight: 600; border: 1px solid #bfdbfe; margin-top: 6px;
+        }
+        .nav-item.archive-tab.active {
+            background: #2563eb; color: #ffffff; border-color: #2563eb;
+        }
+        .nav-divider { height: 1px; background: #e5e7eb; margin: 10px 0; }
+
+        .left-bottom-buttons { display: flex; flex-direction: column; gap: 8px; margin-top: 15px; }
+        .btn-green {
+            background: #10b981; color: #fff; text-align: center; padding: 11px;
+            border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: 600;
+            transition: 0.2s; display: block;
+        }
+        .btn-green:hover { background: #059669; }
+        .btn-outline {
+            background: #fff; color: #374151; text-align: center; padding: 10px;
+            border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 600;
+            border: 1px solid #d1d5db; transition: 0.2s; display: block;
+        }
+        .btn-outline:hover { background: #f9fafb; }
+
+        /* 3. ЦЕНТРАЛЬНАЯ КОЛОНКА */
+        .center-content {
+            overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 18px;
+        }
+        .map-wrapper {
+            position: relative; width: 100%; height: 520px; border-radius: 8px;
+            overflow: hidden; border: 1px solid #d1d5db; flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08); background: #e5e7eb;
+        }
+        #map { width: 100%; height: 100%; }
+        .map-badge {
+            position: absolute; bottom: 12px; left: 12px; z-index: 1000;
+            background: rgba(255,255,255,0.95); padding: 6px 12px; border-radius: 6px;
+            font-size: 12px; font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+            display: flex; gap: 12px;
+        }
+
+        /* Карточки "Последние изменения" */
+        .section-header {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+        }
+        .section-title { font-size: 15px; font-weight: 700; color: #374151; }
+        .cards-row {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px;
+        }
+        .update-card {
+            background: #fff; border-radius: 8px; overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;
+            cursor: pointer; transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .update-card:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.12); }
+        .card-top-bar {
+            padding: 6px 12px; color: #fff; font-size: 11px; font-weight: 700;
+            display: flex; justify-content: space-between;
+        }
+        .bar-red { background: #be123c; }
+        .bar-yellow { background: #d97706; }
+        .bar-green { background: #059669; }
+        .bar-blue { background: #2563eb; }
+
+        .card-body { padding: 12px; }
+        .card-title { font-size: 13px; font-weight: 700; color: #111827; margin-bottom: 6px; }
+        .card-text { font-size: 12px; color: #6b7280; line-height: 1.4; }
+
+        /* ВКЛАДКА АРХИВА РЕШЕННЫХ ПРОБЛЕМ */
+        #archive-view { display: none; flex-direction: column; gap: 16px; }
+        .archive-header-box {
+            background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;
+        }
+        .archive-filters {
+            display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; align-items: flex-end;
+        }
+        .filter-group { display: flex; flex-direction: column; gap: 4px; }
+        .filter-group label { font-size: 11px; font-weight: 700; color: #6b7280; text-transform: uppercase; }
+        .filter-select, .filter-date {
+            padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; background: #f9fafb;
+        }
+        .btn-reset {
+            padding: 8px 14px; background: #e5e7eb; border: none; border-radius: 6px;
+            font-size: 13px; font-weight: 600; cursor: pointer; color: #374151;
+        }
+        .btn-reset:hover { background: #d1d5db; }
+
+        .archive-list { display: flex; flex-direction: column; gap: 12px; }
+        .archive-item {
+            background: #fff; border: 1px solid #e5e7eb; border-left: 5px solid #10b981;
+            border-radius: 8px; padding: 14px 16px; display: flex; justify-content: space-between;
+            align-items: center; gap: 16px; flex-wrap: wrap;
+        }
+        .archive-meta { font-size: 12px; color: #059669; font-weight: 700; margin-bottom: 4px; }
+        .archive-title { font-size: 15px; font-weight: 700; color: #111827; margin-bottom: 4px; }
+        .archive-desc { font-size: 13px; color: #4b5563; }
+        .btn-show-map {
+            background: #f3f4f6; border: 1px solid #d1d5db; padding: 8px 12px; border-radius: 6px;
+            font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: 0.15s;
+        }
+        .btn-show-map:hover { background: #1e293b; color: #fff; border-color: #1e293b; }
+
+        /* Новости и Комментарии */
+        .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .panel-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; }
+        .news-item { padding: 8px 0; border-bottom: 1px solid #f3f4f6; font-size: 13px; }
+        .news-item:last-child { border-bottom: none; }
+        .news-time { font-size: 11px; color: #9ca3af; font-weight: 600; }
+
+        .comment-list { max-height: 180px; overflow-y: auto; margin-bottom: 10px; }
+        .comment-item { background: #f9fafb; padding: 8px 10px; border-radius: 6px; margin-bottom: 8px; font-size: 12px; }
+        .comment-author { font-weight: 700; color: #111827; margin-bottom: 2px; }
+        .comment-form { display: flex; gap: 6px; }
+        .comment-input { flex: 1; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px; }
+        .comment-send { background: #1e293b; color: #fff; border: none; padding: 0 14px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+
+        /* 4. ПРАВАЯ БОКОВАЯ ПАНЕЛЬ */
+        .sidebar-right {
+            background: #ffffff; border-left: 1px solid #e5e7eb;
+            padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+        }
+        .stat-widget-card {
+            border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px;
+            display: flex; align-items: center; justify-content: space-between; background: #fff;
+        }
+        .stat-widget-info { text-align: center; flex: 1; }
+        .stat-widget-title { font-size: 12px; font-weight: 700; color: #374151; }
+        .stat-widget-sub { font-size: 12px; font-weight: 700; margin-top: 2px; }
+        .text-red { color: #dc2626; }
+        .text-green { color: #16a34a; }
+        .text-blue { color: #2563eb; }
+        .stat-widget-icon {
+            width: 38px; height: 38px; border-radius: 8px; background: #f3f4f6;
+            display: flex; align-items: center; justify-content: center; font-size: 20px;
+        }
+
+        .progress-box { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; background: #fafafa; }
+        .progress-header { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #4b5563; text-align: center; margin-bottom: 8px; }
+        .progress-sub { font-size: 12px; color: #111827; margin-bottom: 6px; font-weight: 600; }
+        .progress-bar-bg { width: 100%; height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; }
+        .progress-bar-fill { width: 75%; height: 100%; background: #10b981; }
+        .progress-numbers { display: flex; justify-content: space-between; font-size: 11px; color: #6b7280; margin-top: 6px; }
+
+        .digest-table { border: 1px solid #bfdbfe; border-radius: 8px; overflow: hidden; }
+        .digest-header { background: #dbeafe; color: #1e40af; padding: 10px 12px; font-size: 12px; font-weight: 700; }
+        .digest-row { padding: 9px 12px; font-size: 12px; color: #374151; border-top: 1px solid #e5e7eb; background: #fff; cursor: pointer; }
+        .digest-row:hover { background: #f8fafc; color: #2563eb; }
+
+        /* Иконки на карте */
+        .custom-pin {
+            width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+        }
+        .pin-red { background: #be123c; }
+        .pin-yellow { background: #d97706; }
+        .pin-green { background: #059669; }
+        .pin-gas { background: #4f46e5; }
+
+        @media (max-width: 1024px) {
+            .layout { grid-template-columns: 1fr; overflow-y: auto; }
+            body { overflow: auto; height: auto; }
+            .bottom-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. ВЕРХНЯЯ ШАПКА -->
+    <header class="topbar">
+        <div class="topbar-left">Калужская область • Городской мониторинг</div>
+        <div class="topbar-logo">ЛЮДИНОВО • КАРТА</div>
+        <div class="topbar-icons">
+            <a href="https://t.me/your_bot_name" target="_blank" class="icon-btn" title="Telegram-бот">✈️</a>
+            <button class="icon-btn" onclick="openArchiveTab()" title="Архив решенных проблем">🗄️</button>
+            <a href="tel:112" class="icon-btn gold" title="ЕДДС / 112">⚡</a>
+        </div>
+    </header>
+
+    <div class="layout">
+
+        <!-- 2. ЛЕВАЯ ПАНЕЛЬ НАВИГАЦИИ -->
+        <aside class="sidebar-left">
+            <div>
+                <div class="nav-group-title">Навигация и слои</div>
+                <ul class="nav-list">
+                    <li class="nav-item active" id="nav-all" onclick="filterLayer('all', this)"><span>🗺️ Вся карта города</span></li>
+                    <li class="nav-item" onclick="filterLayer('red', this)"><span>🔴 Ожидают реакции</span> <b>2</b></li>
+                    <li class="nav-item" onclick="filterLayer('yellow', this)"><span>🟡 В администрации</span> <b>1</b></li>
+                    <li class="nav-item" onclick="filterLayer('green', this)"><span>🟢 Недавно решенные</span> <b id="recent-green-count">1</b></li>
+                    <li class="nav-item" onclick="filterLayer('outage', this)"><span>💧⚡ Отключения / Ремонт</span> <b>2</b></li>
+                    <li class="nav-item" onclick="filterLayer('gas', this)"><span>⛽ Топливо на АЗС</span> <b>1</b></li>
+                    
+                    <!-- ОТДЕЛЬНАЯ ВКЛАДКА АРХИВА -->
+                    <li class="nav-item archive-tab" id="nav-archive" onclick="openArchiveTab()">
+                        <span>🗄️ Архив решенных (по датам)</span> <b id="total-archive-count">4</b>
+                    </li>
+                </ul>
+
+                <div class="nav-divider"></div>
+                <div class="nav-group-title">Быстрый переход по городу</div>
+                <ul class="nav-list">
+                    <li class="nav-item" onclick="flyToArea(53.8655, 34.4460, 15)"><span>› Центр города</span></li>
+                    <li class="nav-item" onclick="flyToArea(53.8445, 34.4420, 15)"><span>› мкр. Сукремль</span></li>
+                    <li class="nav-item" onclick="flyToArea(53.8750, 34.4350, 14)"><span>› Озеро Ломпадь</span></li>
+                </ul>
+            </div>
+
+            <div class="left-bottom-buttons">
+                <a href="https://t.me/your_bot_name" target="_blank" class="btn-green">➕ Сообщить о проблеме</a>
+                <a href="https://t.me/your_bot_name" target="_blank" class="btn-outline">⚙️ Написать админу</a>
+            </div>
+        </aside>
+
+        <!-- 3. ЦЕНТРАЛЬНАЯ ЧАСТЬ -->
+        <main class="center-content">
+
+            <!-- ОСНОВНОЙ ВИД: КАРТА + КАРТОЧКИ -->
+            <div id="map-view" style="display: flex; flex-direction: column; gap: 18px;">
+                <div class="map-wrapper">
+                    <div id="map"></div>
+                    <div class="map-badge">
+                        <span>🔒 Карта ограничена г. Людиново</span>
+                        <span>🟢 Зеленые метки скрываются в архив через 3 дня</span>
+                    </div>
+                </div>
+
+                <!-- ПОСЛЕДНИЕ ИЗМЕНЕНИЯ НА КАРТЕ -->
+                <div>
+                    <div class="section-header">
+                        <div class="section-title">Последние активные события на карте (нажми для приближения)</div>
+                    </div>
+                    <div class="cards-row" id="cards-container"></div>
+                </div>
+
+                <!-- НОВОСТИ И КОММЕНТАРИИ -->
+                <div class="bottom-grid">
+                    <div class="panel-box">
+                        <div class="section-title" style="margin-bottom: 10px;">📰 Сводка по городу</div>
+                        <div class="news-item">
+                            <div class="news-time">Сегодня, 14:20</div>
+                            <div>На ул. Фокина начался ямочный ремонт дорожного полотна.</div>
+                        </div>
+                        <div class="news-item">
+                            <div class="news-time">Сегодня, 10:15</div>
+                            <div>ЕДДС: плановый ремонт задвижки водопровода в центре до 18:00.</div>
+                        </div>
+                    </div>
+
+                    <div class="panel-box">
+                        <div class="section-title" style="margin-bottom: 10px;">💬 Комментарии жителей</div>
+                        <div class="comment-list" id="comment-list">
+                            <div class="comment-item">
+                                <div class="comment-author">Алексей (Сукремль)</div>
+                                <div>Подтверждаю по яме во дворе, спасибо что отправили обращение!</div>
+                            </div>
+                        </div>
+                        <div class="comment-form">
+                            <input type="text" id="comment-input" class="comment-input" placeholder="Написать комментарий..." />
+                            <button class="comment-send" onclick="addComment()">Отправить</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ВТОРОЙ ВИД: ВКЛАДКА АРХИВА РЕШЕННЫХ ВОПРОСОВ -->
+            <div id="archive-view">
+                <div class="archive-header-box">
+                    <div class="section-title" style="font-size: 18px; margin-bottom: 4px;">🗄️ Архив решенных проблем г. Людиново</div>
+                    <div style="font-size: 13px; color: #6b7280;">
+                        Чтобы карта не перегружалась, зеленые метки автоматически уходят с карты сюда через 3 дня после решения. Выберите год, месяц или точный день:
+                    </div>
+
+                    <div class="archive-filters">
+                        <div class="filter-group">
+                            <label>Год</label>
+                            <select id="filter-year" class="filter-select" onchange="renderArchiveList()">
+                                <option value="all">Все годы</option>
+                                <option value="2026" selected>2026 год</option>
+                                <option value="2025">2025 год</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label>Месяц</label>
+                            <select id="filter-month" class="filter-select" onchange="renderArchiveList()">
+                                <option value="all">Все месяцы</option>
+                                <option value="10">Октябрь</option>
+                                <option value="09">Сентябрь</option>
+                                <option value="08">Август</option>
+                                <option value="12">Декабрь</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label>Конкретный день</label>
+                            <input type="date" id="filter-exact-date" class="filter-date" onchange="renderArchiveList()" />
+                        </div>
+
+                        <button class="btn-reset" onclick="resetArchiveFilters()">Сбросить фильтр</button>
+                    </div>
+                </div>
+
+                <div class="archive-list" id="archive-list-container"></div>
+            </div>
+
+        </main>
+
+        <!-- 4. ПРАВАЯ БОКОВАЯ ПАНЕЛЬ -->
+        <aside class="sidebar-right">
+            <div class="stat-widget-card">
+                <div class="stat-widget-info">
+                    <div class="stat-widget-title">Водоканал Людиново</div>
+                    <div class="stat-widget-sub text-red">1 участок без воды</div>
+                </div>
+                <div class="stat-widget-icon">💧</div>
+            </div>
+
+            <div class="stat-widget-card">
+                <div class="stat-widget-info">
+                    <div class="stat-widget-title">Электросети (РЭС)</div>
+                    <div class="stat-widget-sub text-green">Штатный режим</div>
+                </div>
+                <div class="stat-widget-icon">⚡</div>
+            </div>
+
+            <div class="stat-widget-card">
+                <div class="stat-widget-info">
+                    <div class="stat-widget-title">Благоустройство</div>
+                    <div class="stat-widget-sub text-blue">1 объект в работе</div>
+                </div>
+                <div class="stat-widget-icon">🚧</div>
+            </div>
+
+            <div class="stat-widget-card">
+                <div class="stat-widget-info">
+                    <div class="stat-widget-title">Топливо на АЗС</div>
+                    <div class="stat-widget-sub text-green">92 / 95 / ДТ — в наличии</div>
+                </div>
+                <div class="stat-widget-icon">⛽</div>
+            </div>
+
+            <div class="progress-box">
+                <div class="progress-header">РЕШЕНИЕ ПРОБЛЕМ ГОРОДА</div>
+                <div class="progress-sub">Статистика обращений граждан</div>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill"></div>
+                </div>
+                <div class="progress-numbers">
+                    <span>Всего в архиве решенных: 4</span>
+                    <b>В работе: 3</b>
+                </div>
+            </div>
+
+            <div class="digest-table">
+                <div class="digest-header">Хроника ЖКХ по дням</div>
+                <div class="digest-row" onclick="openArchiveByDate('2026-10-23')">23 Октября 2026 (1 решено)</div>
+                <div class="digest-row" onclick="openArchiveByDate('2026-10-12')">12 Октября 2026 (1 решено)</div>
+                <div class="digest-row" onclick="openArchiveByDate('2026-09-18')">18 Сентября 2026 (1 решено)</div>
+                <div class="digest-row" onclick="openArchiveByDate('2025-12-10')">10 Декабря 2025 (1 решено)</div>
+            </div>
+        </aside>
+
+    </div>
+
+    <!-- Подключаем скрипт карты с надежного CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js"></script>
+    <script>
+        // 1. ЖЕСТКИЕ ГРАНИЦЫ КАРТЫ (ТОЛЬКО ЛЮДИНОВО И ОКРЕСТНОСТИ)
+        const lyudinovoBounds = L.latLngBounds(
+            [53.8050, 34.3400], // Юго-западный угол (ниже Сукремля)
+            [53.9250, 34.5500]  // Северо-восточный угол (выше озера Ломпадь)
+        );
+
+        const map = L.map('map', {
+            center: [53.8655, 34.4460],
+            zoom: 14,
+            minZoom: 12,               // Нельзя отдалить на всю Россию/Землю!
+            maxZoom: 18,
+            maxBounds: lyudinovoBounds, // Нельзя утащить карту из Людиново
+            maxBoundsViscosity: 0.95    // Пружинит обратно при попытке сдвинуть за границу
+        });
+
+        // 2. НАДЕЖНЫЕ СЛОИ КАРТЫ (Грузятся даже из локального файла без ошибок!)
+        const lightMap = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap, © CARTO'
+        }).addTo(map);
+
+        const satelliteMap = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: '© Esri Спутник'
+        });
+
+        const osmMap = L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap DE'
+        });
+
+        L.control.layers({
+            "🗺️ Схема города (Быстрая)": lightMap,
+            "🛰️ Спутник": satelliteMap,
+            "🏘️ Детальная OSM": osmMap
+        }, null, { position: 'topright' }).addTo(map);
+
+        function createPin(colorClass) {
+            return L.divIcon({
+                className: '',
+                html: `<div class="custom-pin ${colorClass}"></div>`,
+                iconSize: [22, 22],
+                iconAnchor: [11, 11],
+                popupAnchor: [0, -10]
+            });
+        }
+
+        // 3. АКТИВНЫЕ СОБЫТИЯ НА КАРТЕ (Красные, Желтые, АЗС)
+        const activeEvents = [
+            {
+                coords: [53.8648, 34.4455],
+                category: 'red',
+                date: 'Сегодня, 12:30 • 🔴 Проблема',
+                barClass: 'bar-red',
+                pinClass: 'pin-red',
+                title: 'Сломана лавочка в сквере',
+                desc: 'Вырваны две доски, торчат гвозди. Фото от подписчика.'
+            },
+            {
+                coords: [53.8685, 34.4510],
+                category: 'yellow',
+                date: '23.10.2026 • 🟡 В администрации',
+                barClass: 'bar-yellow',
+                pinClass: 'pin-yellow',
+                title: 'Не горит уличный фонарь',
+                desc: 'Темный переход. Официальная заявка отправлена админом в администрацию.'
+            },
+            {
+                coords: [53.8445, 34.4420],
+                category: 'red',
+                date: '22.10.2026 • 🔴 Проблема',
+                barClass: 'bar-red',
+                pinClass: 'pin-red',
+                title: 'Глубокая яма (мкр. Сукремль)',
+                desc: 'Разбит въезд во двор после дождей, машины цепляют днищем.'
+            },
+            {
+                coords: [53.8605, 34.4550],
+                category: 'gas',
+                date: 'Актуально • ⛽ АЗС',
+                barClass: 'bar-blue',
+                pinClass: 'pin-gas',
+                title: 'АЗС: Топливо в наличии',
+                desc: 'АИ-92, АИ-95 и ДТ доступны без очередей.'
+            }
+        ];
+
+        // 4. БАЗА РЕШЕННЫХ ПРОБЛЕМ (Зеленые метки: свежие < 3 дней показываются на карте, старые — только в Архиве)
+        const TODAY_DATE = new Date('2026-10-24'); // Текущая дата для отсчета 3 дней
+
+        const solvedArchive = [
+            {
+                id: 101,
+                coords: [53.8620, 34.4390],
+                solvedDate: '2026-10-23', // Решено вчера (меньше 3 дней назад -> ВИДНО НА КАРТЕ И В АРХИВЕ)
+                reportedDate: '2026-10-20',
+                title: 'Убрана стихийная свалка веток на ул. Маяковского',
+                desc: 'Коммунальная служба вывезла ветки после жалобы. Пока висит на карте (прошел 1 день из 3).'
+            },
+            {
+                id: 102,
+                coords: [53.8662, 34.4488],
+                solvedDate: '2026-10-12', // Прошло больше 3 дней -> СКРЫТО С КАРТЫ, ЛЕЖИТ В АРХИВЕ
+                reportedDate: '2026-10-08',
+                title: 'Закрыт открытый люк у поликлиники',
+                desc: 'Установлена новая чугунная крышка люка после обращения через Госуслуги.'
+            },
+            {
+                id: 103,
+                coords: [53.8460, 34.4405],
+                solvedDate: '2026-09-18', // Сентябрь 2026 -> В АРХИВЕ
+                reportedDate: '2026-09-11',
+                title: 'Починили качели на детской площадке (Сукремль)',
+                desc: 'Заварили крепление и покрасили конструкцию.'
+            },
+            {
+                id: 104,
+                coords: [53.8640, 34.4420],
+                solvedDate: '2025-12-10', // Прошлый 2025 год -> В АРХИВЕ
+                reportedDate: '2025-12-07',
+                title: 'Очищен от наледи тротуар по ул. Ленина',
+                desc: 'Дорожная служба провела расчистку и посыпку песком.'
+            }
+        ];
+
+        // Проверяем, какие зеленые метки моложе 3 дней, и добавляем их на главную карту
+        let recentGreenCount = 0;
+        solvedArchive.forEach(item => {
+            const solvedTime = new Date(item.solvedDate);
+            const diffDays = (TODAY_DATE - solvedTime) / (1000 * 60 * 60 * 24);
+            if (diffDays <= 3) {
+                recentGreenCount++;
+                activeEvents.unshift({
+                    coords: item.coords,
+                    category: 'green',
+                    date: `${item.solvedDate} • 🟢 Решено (скроется через ${Math.max(1, Math.ceil(3 - diffDays))} дн.)`,
+                    barClass: 'bar-green',
+                    pinClass: 'pin-green',
+                    title: item.title,
+                    desc: item.desc
+                });
+            }
+        });
+        document.getElementById('recent-green-count').innerText = recentGreenCount;
+        document.getElementById('total-archive-count').innerText = solvedArchive.length;
+
+        const allMapLayers = [];
+        const cardsContainer = document.getElementById('cards-container');
+
+        // Отрисовка активных маркеров и карточек под картой
+        activeEvents.forEach((ev) => {
+            const marker = L.marker(ev.coords, { icon: createPin(ev.pinClass) }).addTo(map);
+            marker.category = ev.category;
+            marker.bindPopup(`<b>${ev.title}</b><br><span style="font-size:12px;color:#555;">${ev.desc}</span>`);
+            allMapLayers.push(marker);
+
+            const card = document.createElement('div');
+            card.className = 'update-card';
+            card.innerHTML = `
+                <div class="card-top-bar ${ev.barClass}"><span>${ev.date}</span></div>
+                <div class="card-body">
+                    <div class="card-title">${ev.title}</div>
+                    <div class="card-text">${ev.desc}</div>
+                </div>
+            `;
+            card.onclick = () => {
+                map.flyTo(ev.coords, 16, { duration: 0.8 });
+                marker.openPopup();
+            };
+            cardsContainer.appendChild(card);
+        });
+
+        // 5. Полигоны отключений ЖКХ и ремонта
+        const waterPolygon = L.polygon([
+            [53.8670, 34.4410], [53.8695, 34.4410], [53.8695, 34.4475], [53.8670, 34.4475]
+        ], { color: '#be123c', fillColor: '#f43f5e', fillOpacity: 0.28, weight: 2 }).addTo(map);
+        waterPolygon.category = 'outage';
+        waterPolygon.bindPopup('<b>💧 Отключение воды и раскопки</b><br>Ремонт водопровода до 18:00.');
+        allMapLayers.push(waterPolygon);
+
+        const workPolygon = L.polygon([
+            [53.8630, 34.4470], [53.8645, 34.4470], [53.8645, 34.4520], [53.8630, 34.4520]
+        ], { color: '#d97706', fillColor: '#f59e0b', fillOpacity: 0.3, weight: 2 }).addTo(map);
+        workPolygon.category = 'outage';
+        workPolygon.bindPopup('<b>🚧 Благоустройство территории</b><br>Укладка новой тротуарной плитки.');
+        allMapLayers.push(workPolygon);
+
+        // 6. Переключение между Картой и Архивом
+        let tempArchiveMarker = null;
+
+        function filterLayer(type, el) {
+            document.getElementById('map-view').style.display = 'flex';
+            document.getElementById('archive-view').style.display = 'none';
+            setTimeout(() => map.invalidateSize(), 50);
+
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            el.classList.add('active');
+
+            if (tempArchiveMarker) {
+                map.removeLayer(tempArchiveMarker);
+                tempArchiveMarker = null;
+            }
+
+            allMapLayers.forEach(layer => {
+                if (type === 'all' || layer.category === type) {
+                    if (!map.hasLayer(layer)) map.addLayer(layer);
+                } else {
+                    if (map.hasLayer(layer)) map.removeLayer(layer);
+                }
+            });
+        }
+
+        function openArchiveTab() {
+            document.getElementById('map-view').style.display = 'none';
+            document.getElementById('archive-view').style.display = 'flex';
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.getElementById('nav-archive').classList.add('active');
+            renderArchiveList();
+        }
+
+        function openArchiveByDate(exactDateStr) {
+            document.getElementById('filter-year').value = 'all';
+            document.getElementById('filter-month').value = 'all';
+            document.getElementById('filter-exact-date').value = exactDateStr;
+            openArchiveTab();
+        }
+
+        function resetArchiveFilters() {
+            document.getElementById('filter-year').value = 'all';
+            document.getElementById('filter-month').value = 'all';
+            document.getElementById('filter-exact-date').value = '';
+            renderArchiveList();
+        }
+
+        // Отрисовка списка архива по выбранному Году, Месяцу или Дню
+        function renderArchiveList() {
+            const year = document.getElementById('filter-year').value;
+            const month = document.getElementById('filter-month').value;
+            const exactDate = document.getElementById('filter-exact-date').value;
+            const container = document.getElementById('archive-list-container');
+            container.innerHTML = '';
+
+            const filtered = solvedArchive.filter(item => {
+                if (exactDate) return item.solvedDate === exactDate;
+                const [itemYear, itemMonth] = item.solvedDate.split('-');
+                const matchYear = (year === 'all' || itemYear === year);
+                const matchMonth = (month === 'all' || itemMonth === month);
+                return matchYear && matchMonth;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="panel-box" style="text-align:center;color:#6b7280;">За выбранную дату решенных вопросов в архиве не найдено. Попробуйте выбрать другой месяц или нажать «Сбросить фильтр».</div>`;
+                return;
+            }
+
+            filtered.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'archive-item';
+                div.innerHTML = `
+                    <div>
+                        <div class="archive-meta">🟢 Решено: ${item.solvedDate} (Заявка подана: ${item.reportedDate})</div>
+                        <div class="archive-title">${item.title}</div>
+                        <div class="archive-desc">${item.desc}</div>
+                    </div>
+                    <button class="btn-show-map" onclick="showArchivedOnMap(${item.id})">📍 Показать на карте</button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // Показать старую проблему из архива на карте
+        function showArchivedOnMap(id) {
+            const item = solvedArchive.find(x => x.id === id);
+            if (!item) return;
+
+            filterLayer('all', document.getElementById('nav-all'));
+            setTimeout(() => {
+                if (tempArchiveMarker) map.removeLayer(tempArchiveMarker);
+                tempArchiveMarker = L.marker(item.coords, { icon: createPin('pin-green') }).addTo(map);
+                tempArchiveMarker.bindPopup(`<b>🗄️ Из архива (${item.solvedDate}): ${item.title}</b><br><span style="font-size:12px;">${item.desc}</span>`).openPopup();
+                map.flyTo(item.coords, 16, { duration: 0.8 });
+            }, 100);
+        }
+
+        function flyToArea(lat, lng, zoom) {
+            filterLayer('all', document.getElementById('nav-all'));
+            setTimeout(() => map.flyTo([lat, lng], zoom, { duration: 0.8 }), 100);
+        }
+
+        function addComment() {
+            const input = document.getElementById('comment-input');
+            const text = input.value.trim();
+            if (!text) return;
+            const list = document.getElementById('comment-list');
+            const div = document.createElement('div');
+            div.className = 'comment-item';
+            div.innerHTML = `<div class="comment-author">Житель Людиново (только что)</div><div>${text}</div>`;
+            list.prepend(div);
+            input.value = '';
+        }
+    </script>
+</body>
+</html>
