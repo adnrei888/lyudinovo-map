@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="referrer" content="no-referrer-when-downgrade">
-    <title>ЛЮДИНОВО • МОНИТОРИНГ — Городской OSINT-дашборд</title>
+    <title>ЛЮДИНОВО • МОНИТОРИНГ </title>
 
     <!-- Шрифты Inter и JetBrains Mono для четкой аналитической типографики -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -756,6 +756,204 @@
             margin-bottom: 3px;
         }
 
+        /* Вкладки внутри карточки инспектора (Обзор / История) */
+        .inspector-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1.45fr;
+            gap: 6px;
+            padding: 8px 16px;
+            background: rgba(6, 9, 17, 0.55);
+            border-bottom: 1px solid var(--border-subtle);
+            flex-shrink: 0;
+        }
+
+        .inspector-tab-btn {
+            padding: 7px 10px;
+            border-radius: var(--radius-sm);
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            font-family: var(--font-ui);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.18s ease;
+        }
+
+        .inspector-tab-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-primary);
+        }
+
+        .inspector-tab-btn.active {
+            background: rgba(56, 189, 248, 0.14);
+            border-color: rgba(56, 189, 248, 0.4);
+            color: var(--accent-cyan);
+        }
+
+        .tab-count-pill {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.08);
+            color: inherit;
+        }
+
+        /* Сводная плашка срока решения и вертикальный таймлайн */
+        .timeline-duration-box {
+            padding: 10px 12px;
+            border-radius: var(--radius-md);
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(56, 189, 248, 0.08) 100%);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .timeline-duration-box.in-progress {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(56, 189, 248, 0.08) 100%);
+            border-color: rgba(245, 158, 11, 0.32);
+        }
+
+        .timeline-duration-label {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+        }
+
+        .timeline-duration-value {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .timeline-list {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            padding-left: 20px;
+            margin-top: 2px;
+        }
+
+        .timeline-list::before {
+            content: '';
+            position: absolute;
+            top: 6px;
+            bottom: 6px;
+            left: 6px;
+            width: 2px;
+            background: linear-gradient(180deg, var(--status-red) 0%, var(--status-yellow) 50%, var(--status-green) 100%);
+            opacity: 0.45;
+            border-radius: 2px;
+        }
+
+        .timeline-step {
+            position: relative;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .timeline-step-dot {
+            position: absolute;
+            left: -19px;
+            top: 12px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid #0b111e;
+            background: var(--accent-cyan);
+            box-shadow: 0 0 8px var(--accent-cyan);
+        }
+
+        .timeline-step-dot.stage-red {
+            background: var(--status-red);
+            box-shadow: 0 0 8px var(--status-red);
+        }
+
+        .timeline-step-dot.stage-yellow {
+            background: var(--status-yellow);
+            box-shadow: 0 0 8px var(--status-yellow);
+        }
+
+        .timeline-step-dot.stage-green {
+            background: var(--status-green);
+            box-shadow: 0 0 8px var(--status-green);
+        }
+
+        .timeline-step-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .timeline-step-stage {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .timeline-step-date {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+
+        .timeline-step-note {
+            font-size: 12px;
+            color: var(--text-secondary);
+            line-height: 1.45;
+        }
+
+        .timeline-thumb-wrap {
+            position: relative;
+            margin-top: 2px;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            border: 1px solid var(--border-strong);
+            cursor: zoom-in;
+            background: #060911;
+        }
+
+        .timeline-thumb-wrap img {
+            width: 100%;
+            height: 115px;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.25s ease;
+        }
+
+        .timeline-thumb-wrap:hover img {
+            transform: scale(1.03);
+        }
+
+        .timeline-thumb-badge {
+            position: absolute;
+            bottom: 6px;
+            right: 6px;
+            background: rgba(6, 9, 17, 0.85);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 4px;
+            border: 1px solid var(--border-subtle);
+        }
+
         /* Кастомный темный Popup на самой карте */
         .leaflet-popup-content-wrapper {
             background: rgba(13, 19, 33, 0.95) !important;
@@ -1328,15 +1526,9 @@
                 <span>📍 ЦЕНТР:</span>
                 <span class="mono" style="color: var(--text-primary);">53.8660°N, 34.4440°E</span>
             </div>
-            <div class="telemetry-pill" id="data-source-status">
-                <span>⏳ Загрузка data.json...</span>
-            </div>
         </div>
 
         <div class="topbar-actions">
-            <button class="btn-icon-glass" onclick="reloadDataJson()" title="Обновить данные из data.json">
-                🔄 <span class="hide-xs">Обновить</span>
-            </button>
             <a id="header-vk-link" href="https://vk.com" target="_blank" rel="noopener noreferrer" class="btn-icon-glass btn-vk-header">
                 💬 Сообщить в ВК
             </a>
@@ -1464,37 +1656,64 @@
                         <span class="status-pill-lg pill-red" id="insp-badge">Ожидает реакции</span>
                         <button class="btn-close-inspector" onclick="closeInspector()" title="Закрыть карточку">✕</button>
                     </div>
+
+                    <!-- Переключатель вкладок: Обзор / Хронология решения -->
+                    <div class="inspector-tabs">
+                        <button class="inspector-tab-btn active" id="tab-btn-overview" onclick="switchInspectorTab('overview')">
+                            📋 Обзор
+                        </button>
+                        <button class="inspector-tab-btn" id="tab-btn-history" onclick="switchInspectorTab('history')">
+                            🕒 История (Было → Стало)
+                            <span class="tab-count-pill" id="insp-history-count">0</span>
+                        </button>
+                    </div>
+
                     <div class="inspector-body">
-                        <h2 class="inspector-title" id="insp-title">Заголовок объекта</h2>
+                        <!-- Вкладка 1: Основная сводка по объекту -->
+                        <div id="insp-tab-overview" style="display: flex; flex-direction: column; gap: 14px;">
+                            <h2 class="inspector-title" id="insp-title">Заголовок объекта</h2>
 
-                        <div class="inspector-meta-grid">
-                            <div class="meta-row">
-                                <span>📍</span>
-                                <div>Адрес: <strong id="insp-address">—</strong></div>
+                            <div class="inspector-meta-grid">
+                                <div class="meta-row">
+                                    <span>📍</span>
+                                    <div>Адрес: <strong id="insp-address">—</strong></div>
+                                </div>
+                                <div class="meta-row">
+                                    <span>📅</span>
+                                    <div>Фиксация: <strong class="mono" id="insp-date">—</strong></div>
+                                </div>
+                                <div class="meta-row">
+                                    <span>🛰️</span>
+                                    <div>Координаты: <button class="coords-copy-btn" id="insp-coords" onclick="copyCurrentCoords()" title="Нажмите, чтобы скопировать">—</button></div>
+                                </div>
                             </div>
-                            <div class="meta-row">
-                                <span>📅</span>
-                                <div>Фиксация: <strong class="mono" id="insp-date">—</strong></div>
+
+                            <!-- Блок фотографии (автоматически скрывается, если фото отсутствует) -->
+                            <div class="inspector-photo-box" id="insp-photo-box" onclick="openLightbox()">
+                                <img id="insp-photo" alt="Фотофиксация проблемы" onerror="this.parentElement.style.display='none'" />
+                                <span class="photo-zoom-hint">🔍 На весь экран</span>
                             </div>
-                            <div class="meta-row">
-                                <span>🛰️</span>
-                                <div>Координаты: <button class="coords-copy-btn" id="insp-coords" onclick="copyCurrentCoords()" title="Нажмите, чтобы скопировать">—</button></div>
+
+                            <div class="inspector-desc" id="insp-desc">
+                                Подробное описание ситуации...
+                            </div>
+
+                            <div class="appeal-status-box">
+                                <div class="appeal-label">Статус обращения / контроль</div>
+                                <div id="insp-appeal" style="color: var(--text-primary); font-weight: 500;">—</div>
                             </div>
                         </div>
 
-                        <!-- Блок фотографии (автоматически скрывается, если фото отсутствует) -->
-                        <div class="inspector-photo-box" id="insp-photo-box" onclick="openLightbox()">
-                            <img id="insp-photo" alt="Фотофиксация проблемы" onerror="this.parentElement.style.display='none'" />
-                            <span class="photo-zoom-hint">🔍 На весь экран</span>
-                        </div>
+                        <!-- Вкладка 2: Интерактивная история точки (Таймлайн решения) -->
+                        <div id="insp-tab-history" style="display: none; flex-direction: column; gap: 12px;">
+                            <div class="timeline-duration-box" id="insp-duration-box">
+                                <span class="timeline-duration-label" id="insp-duration-label">Хронология отработки</span>
+                                <span class="timeline-duration-value" id="insp-duration-value">—</span>
+                            </div>
 
-                        <div class="inspector-desc" id="insp-desc">
-                            Подробное описание ситуации...
-                        </div>
-
-                        <div class="appeal-status-box">
-                            <div class="appeal-label">Статус обращения / контроль</div>
-                            <div id="insp-appeal" style="color: var(--text-primary); font-weight: 500;">—</div>
+                            <div class="timeline-list" id="insp-timeline-list">
+                                <!-- Этапы истории рендерятся динамически из массива history -->
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1750,6 +1969,18 @@
             const dateOnly = dateParts[0] || '';
             const timeOnly = dateParts[1] || ev.time || '';
 
+            // Нормализация массива истории этапов (если задан в data.json)
+            const normalizedHistory = Array.isArray(ev.history)
+                ? ev.history
+                    .filter(step => step && typeof step === 'object')
+                    .map(step => ({
+                        date: String(step.date || '').trim(),
+                        stage: String(step.stage || 'Этап мониторинга').trim(),
+                        note: String(step.note || '').trim(),
+                        photo: String(step.photo || '').trim()
+                    }))
+                : [];
+
             return {
                 ...ev,
                 normalizedType,
@@ -1757,7 +1988,8 @@
                 lng,
                 hasCoords,
                 dateOnly,
-                timeOnly
+                timeOnly,
+                history: normalizedHistory
             };
         }
 
@@ -1776,10 +2008,9 @@
         let currentInspectedEvent = null;
 
         /* =====================================================================
-           3. ЗАГРУЗКА ДАННЫХ ИЗ DATA.JSON (С ЗАЩИТОЙ ОТ КЭШИРОВАНИЯ)
+           3. ТИХАЯ ФОНОВАЯ ЗАГРУЗКА ДАННЫХ ИЗ DATA.JSON (БЕЗ КЭШИРОВАНИЯ)
            ===================================================================== */
         async function loadDataFromJson() {
-            const statusEl = document.getElementById('data-source-status');
             try {
                 // Запрос с параметром ?v=Date.now() исключает кэширование браузером
                 const response = await fetch(`data.json?v=${Date.now()}`, {
@@ -1801,12 +2032,10 @@
                     events: parsed.events.map(normalizeEvent)
                 };
 
-                statusEl.innerHTML = `<span style="color: var(--status-green);">●</span> <span>data.json синхронизирован</span>`;
                 initializeDashboard();
 
             } catch (err) {
-                console.warn('Не удалось загрузить внешний data.json, активирован резервный демонстрационный набор:', err);
-                statusEl.innerHTML = `<span style="color: var(--status-yellow);">●</span> <span>Демо-данные (ожидание data.json)</span>`;
+                console.warn('Не удалось загрузить внешний data.json, активирован резервный набор:', err);
                 const fallback = buildFallbackDataset();
                 appData = {
                     meta: fallback.meta || {},
@@ -1815,11 +2044,6 @@
                 };
                 initializeDashboard();
             }
-        }
-
-        function reloadDataJson() {
-            showToast('Синхронизация с data.json...');
-            loadDataFromJson();
         }
 
         // Резервный набор полностью повторяет структуру вашего data.json
@@ -1858,7 +2082,21 @@
                         lat: 53.863,
                         lng: 34.449,
                         photo: '',
-                        description: 'Темный пешеходный переход. Официальная заявка направлена через портал «Решаем вместе».'
+                        description: 'Темный пешеходный переход. Официальная заявка направлена через портал «Решаем вместе».',
+                        history: [
+                            {
+                                date: formatOffsetDateTime(4, '19:40'),
+                                stage: 'Фиксация проблемы (Было)',
+                                note: 'Получено сообщение от жителей о неработающем светильнике у пешеходного перехода.',
+                                photo: ''
+                            },
+                            {
+                                date: formatOffsetDateTime(2, '18:15'),
+                                stage: 'Передано в администрацию',
+                                note: 'Сформировано и направлено официальное обращение через платформу «Решаем вместе».',
+                                photo: ''
+                            }
+                        ]
                     },
                     {
                         id: 3,
@@ -1869,7 +2107,27 @@
                         lat: 53.871,
                         lng: 34.439,
                         photo: '',
-                        description: 'Коммунальные службы вывезли ветки после обращения. Проблема закрыта.'
+                        description: 'Коммунальные службы вывезли ветки после обращения. Проблема закрыта.',
+                        history: [
+                            {
+                                date: formatOffsetDateTime(15, '10:20'),
+                                stage: 'Жалоба зафиксирована (Было)',
+                                note: 'Навал спиленных веток перекрывал часть пешеходной дорожки.',
+                                photo: ''
+                            },
+                            {
+                                date: formatOffsetDateTime(12, '14:05'),
+                                stage: 'Обращение в администрацию',
+                                note: 'Заявка зарегистрирована и передана в отдел городского хозяйства.',
+                                photo: ''
+                            },
+                            {
+                                date: formatOffsetDateTime(7, '14:00'),
+                                stage: 'Проблема решена (Стало)',
+                                note: 'Коммунальная служба полностью вывезла ветки и расчистила участок.',
+                                photo: ''
+                            }
+                        ]
                     }
                 ]
             };
@@ -2147,6 +2405,11 @@
                 }
 
                 // Карточка в ленте под картой
+                const hasHistory = Array.isArray(ev.history) && ev.history.length > 0;
+                const footerLeftText = hasHistory
+                    ? `🕒 Хронология (${ev.history.length} эт.)`
+                    : (ev.photo && ev.photo.trim() !== '' ? '📷 Есть фотофиксация' : '📄 Карточка объекта');
+
                 const card = document.createElement('div');
                 card.className = `event-card ${meta.cardClass}`;
                 card.innerHTML = `
@@ -2159,7 +2422,7 @@
                         <div class="event-card-address" style="margin-top: 4px;">📍 ${escapeHtml(ev.address || 'г. Людиново')}</div>
                     </div>
                     <div class="event-card-footer">
-                        <span>${ev.photo && ev.photo.trim() !== '' ? '📷 Есть фотофиксация' : '📄 Карточка объекта'}</span>
+                        <span>${footerLeftText}</span>
                         <span>На карту →</span>
                     </div>
                 `;
@@ -2236,11 +2499,181 @@
         }
 
         /* =====================================================================
-           7. ИНСПЕКТОР ОБЪЕКТА И ПОЛНОЭКРАННЫЙ LIGHTBOX
+           7. ИНСПЕКТОР ОБЪЕКТА, ТАЙМЛАЙН ИСТОРИИ И ПОЛНОЭКРАННЫЙ LIGHTBOX
            ===================================================================== */
+        function parseFlexibleDate(dateStr) {
+            const raw = String(dateStr || '').trim();
+            if (!raw) return null;
+
+            const [datePart, timePart] = raw.split(/\s+/);
+            let year, month, day;
+
+            if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+                [year, month, day] = datePart.split('-').map(Number);
+            } else if (/^\d{2}\.\d{2}\.\d{4}$/.test(datePart)) {
+                [day, month, year] = datePart.split('.').map(Number);
+            } else {
+                return {
+                    dateObj: null,
+                    formattedDate: datePart,
+                    formattedFull: raw
+                };
+            }
+
+            const dateObj = new Date(year, month - 1, day);
+            const dd = String(day).padStart(2, '0');
+            const mm = String(month).padStart(2, '0');
+            const formattedDate = `${dd}.${mm}.${year}`;
+            const formattedFull = timePart ? `${formattedDate} • ${timePart}` : formattedDate;
+
+            return { dateObj, formattedDate, formattedFull };
+        }
+
+        function detectTimelineStageClass(stageText) {
+            const s = String(stageText || '').toLowerCase();
+            if (s.includes('решен') || s.includes('устран') || s.includes('закрыт') || s.includes('стало') || s.includes('выполн') || s.includes('убран')) {
+                return 'stage-green';
+            }
+            if (s.includes('администрац') || s.includes('обращен') || s.includes('заявк') || s.includes('работ') || s.includes('решаем вместе')) {
+                return 'stage-yellow';
+            }
+            if (s.includes('проблем') || s.includes('жалоб') || s.includes('фиксац') || s.includes('было') || s.includes('сигнал')) {
+                return 'stage-red';
+            }
+            return '';
+        }
+
+        function switchInspectorTab(tabName) {
+            const overviewPanel = document.getElementById('insp-tab-overview');
+            const historyPanel = document.getElementById('insp-tab-history');
+            const overviewBtn = document.getElementById('tab-btn-overview');
+            const historyBtn = document.getElementById('tab-btn-history');
+
+            if (tabName === 'history') {
+                overviewPanel.style.display = 'none';
+                historyPanel.style.display = 'flex';
+                overviewBtn.classList.remove('active');
+                historyBtn.classList.add('active');
+            } else {
+                historyPanel.style.display = 'none';
+                overviewPanel.style.display = 'flex';
+                historyBtn.classList.remove('active');
+                overviewBtn.classList.add('active');
+            }
+        }
+
+        function renderInspectorHistory(ev) {
+            const countBadge = document.getElementById('insp-history-count');
+            const durationBox = document.getElementById('insp-duration-box');
+            const durationLabel = document.getElementById('insp-duration-label');
+            const durationValue = document.getElementById('insp-duration-value');
+            const listEl = document.getElementById('insp-timeline-list');
+
+            const hasHistory = Array.isArray(ev.history) && ev.history.length > 0;
+            // Обратная совместимость: если history отсутствует, формируем базовый шаг из основных полей точки
+            const steps = hasHistory
+                ? ev.history
+                : [{
+                    date: ev.date || '',
+                    stage: (STATUS_META[ev.normalizedType] || STATUS_META.waiting).label,
+                    note: ev.description || 'Зафиксировано в системе мониторинга.',
+                    photo: ev.photo || ''
+                }];
+
+            countBadge.textContent = steps.length;
+            listEl.innerHTML = '';
+
+            // Расчет общего срока решения по первой и последней дате в history
+            const parsedDates = steps
+                .map(s => parseFlexibleDate(s.date))
+                .filter(p => p && p.dateObj instanceof Date && !Number.isNaN(p.dateObj.getTime()))
+                .sort((a, b) => a.dateObj - b.dateObj);
+
+            const isResolved = ev.normalizedType === 'resolved';
+            durationBox.classList.toggle('in-progress', !isResolved);
+
+            if (parsedDates.length >= 2) {
+                const first = parsedDates[0];
+                const last = parsedDates[parsedDates.length - 1];
+                const diffDays = Math.max(0, Math.round((last.dateObj - first.dateObj) / (1000 * 60 * 60 * 24)));
+
+                durationLabel.textContent = isResolved ? 'Общий срок решения проблемы' : 'Длительность на контроле';
+                if (diffDays === 0) {
+                    durationValue.textContent = isResolved
+                        ? `Решено за 1 день (${first.formattedDate})`
+                        : `В работе с ${first.formattedDate}`;
+                } else {
+                    const prefix = isResolved ? 'Решалось' : 'В работе';
+                    durationValue.textContent = `${prefix} ${diffDays} дн.: с ${first.formattedDate} по ${last.formattedDate}`;
+                }
+            } else if (parsedDates.length === 1) {
+                durationLabel.textContent = 'Дата первичной фиксации';
+                durationValue.textContent = `Зафиксировано ${parsedDates[0].formattedDate}`;
+            } else {
+                durationLabel.textContent = 'Хронология объекта';
+                durationValue.textContent = 'Этапы мониторинга';
+            }
+
+            // Отрисовка вертикального таймлайна всех этапов
+            steps.forEach((step, index) => {
+                const parsed = parseFlexibleDate(step.date);
+                const displayDate = parsed ? parsed.formattedFull : (step.date || '—');
+                let dotClass = detectTimelineStageClass(step.stage);
+                if (!dotClass && index === 0) dotClass = 'stage-red';
+
+                const stepEl = document.createElement('div');
+                stepEl.className = 'timeline-step';
+
+                const hasStepPhoto = step.photo && step.photo.trim() !== '';
+                const safeStage = escapeHtml(step.stage);
+                const safeNote = escapeHtml(step.note);
+                const safeDate = escapeHtml(displayDate);
+
+                stepEl.innerHTML = `
+                    <span class="timeline-step-dot ${dotClass}"></span>
+                    <div class="timeline-step-head">
+                        <span class="timeline-step-stage">${safeStage}</span>
+                        <span class="timeline-step-date">${safeDate}</span>
+                    </div>
+                    ${safeNote ? `<div class="timeline-step-note">${safeNote}</div>` : ''}
+                `;
+
+                if (hasStepPhoto) {
+                    const thumbWrap = document.createElement('div');
+                    thumbWrap.className = 'timeline-thumb-wrap';
+                    const img = document.createElement('img');
+                    img.src = step.photo.trim();
+                    img.alt = step.stage;
+                    img.onerror = function () {
+                        thumbWrap.style.display = 'none';
+                    };
+
+                    const badge = document.createElement('span');
+                    badge.className = 'timeline-thumb-badge';
+                    badge.textContent = '🔍 Открыть фото';
+
+                    thumbWrap.appendChild(img);
+                    thumbWrap.appendChild(badge);
+                    thumbWrap.onclick = () => {
+                        openLightbox(
+                            step.photo.trim(),
+                            `${step.stage} (${displayDate}) — ${ev.title || 'г. Людиново'}`
+                        );
+                    };
+
+                    stepEl.appendChild(thumbWrap);
+                }
+
+                listEl.appendChild(stepEl);
+            });
+        }
+
         function openInspector(ev) {
             currentInspectedEvent = ev;
             const meta = STATUS_META[ev.normalizedType] || STATUS_META.waiting;
+
+            // По умолчанию открываем вкладку «Обзор», чтобы сохранить совместимость со старыми записями
+            switchInspectorTab('overview');
 
             const badge = document.getElementById('insp-badge');
             badge.className = `status-pill-lg ${meta.pillClass}`;
@@ -2271,6 +2704,9 @@
             document.getElementById('insp-desc').textContent = ev.description || 'Описание отсутствует.';
             document.getElementById('insp-appeal').textContent = ev.appealStatus || meta.defaultAppeal;
 
+            // Подготовка данных для вкладки «История / Хронология (Было → Стало)»
+            renderInspectorHistory(ev);
+
             document.getElementById('object-inspector').classList.add('open');
         }
 
@@ -2284,11 +2720,14 @@
             copyText(str, `Координаты ${str} скопированы`);
         }
 
-        function openLightbox() {
-            if (!currentInspectedEvent || !currentInspectedEvent.photo) return;
+        function openLightbox(customPhotoUrl, customCaption) {
+            const photoSrc = customPhotoUrl || (currentInspectedEvent && currentInspectedEvent.photo);
+            if (!photoSrc) return;
+
+            const captionText = customCaption || `${currentInspectedEvent.title} — ${currentInspectedEvent.address || 'г. Людиново'}`;
             const modal = document.getElementById('lightbox-modal');
-            document.getElementById('lightbox-img').src = currentInspectedEvent.photo;
-            document.getElementById('lightbox-caption').textContent = `${currentInspectedEvent.title} — ${currentInspectedEvent.address || 'г. Людиново'}`;
+            document.getElementById('lightbox-img').src = photoSrc;
+            document.getElementById('lightbox-caption').textContent = captionText;
             modal.classList.add('active');
         }
 
