@@ -33,26 +33,26 @@
             --accent-blue: #3b82f6;
             --vk-blue: #0077ff;
 
-            /* Статусные цвета */
-            --status-red: #f43f5e;
-            --status-red-bg: rgba(244, 63, 94, 0.14);
-            --status-red-border: rgba(244, 63, 94, 0.35);
+            /* 5 статусных цветов строго под типы data.json */
+            --status-waiting: #ef4444;
+            --status-waiting-bg: rgba(239, 68, 68, 0.15);
+            --status-waiting-border: rgba(239, 68, 68, 0.38);
 
-            --status-yellow: #f59e0b;
-            --status-yellow-bg: rgba(245, 158, 11, 0.14);
-            --status-yellow-border: rgba(245, 158, 11, 0.35);
+            --status-admin: #f59e0b;
+            --status-admin-bg: rgba(245, 158, 11, 0.15);
+            --status-admin-border: rgba(245, 158, 11, 0.38);
 
-            --status-green: #10b981;
-            --status-green-bg: rgba(16, 185, 129, 0.14);
-            --status-green-border: rgba(16, 185, 129, 0.35);
+            --status-resolved: #10b981;
+            --status-resolved-bg: rgba(16, 185, 129, 0.15);
+            --status-resolved-border: rgba(16, 185, 129, 0.38);
 
-            --status-outage: #0ea5e9;
-            --status-outage-bg: rgba(14, 165, 233, 0.14);
-            --status-outage-border: rgba(14, 165, 233, 0.35);
+            --status-maintenance: #0ea5e9;
+            --status-maintenance-bg: rgba(14, 165, 233, 0.15);
+            --status-maintenance-border: rgba(14, 165, 233, 0.38);
 
-            --status-gas: #818cf8;
-            --status-gas-bg: rgba(129, 140, 248, 0.14);
-            --status-gas-border: rgba(129, 140, 248, 0.35);
+            --status-fuel: #a855f7;
+            --status-fuel-bg: rgba(168, 85, 247, 0.15);
+            --status-fuel-border: rgba(168, 85, 247, 0.38);
 
             --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             --font-mono: 'JetBrains Mono', monospace;
@@ -71,7 +71,7 @@
             background-color: var(--bg-canvas);
             background-image:
                 radial-gradient(circle at 15% 0%, rgba(14, 165, 233, 0.08) 0%, transparent 45%),
-                radial-gradient(circle at 85% 100%, rgba(244, 63, 94, 0.06) 0%, transparent 45%);
+                radial-gradient(circle at 85% 100%, rgba(239, 68, 68, 0.06) 0%, transparent 45%);
             color: var(--text-primary);
             font-family: var(--font-ui);
             font-size: 14px;
@@ -117,8 +117,8 @@
             width: 10px;
             height: 10px;
             border-radius: 50%;
-            background: var(--status-green);
-            box-shadow: 0 0 10px var(--status-green);
+            background: var(--status-resolved);
+            box-shadow: 0 0 10px var(--status-resolved);
             position: relative;
             flex-shrink: 0;
         }
@@ -128,7 +128,7 @@
             position: absolute;
             inset: -4px;
             border-radius: 50%;
-            border: 1px solid var(--status-green);
+            border: 1px solid var(--status-resolved);
             animation: radarPulse 2.2s infinite ease-out;
         }
 
@@ -323,11 +323,11 @@
             flex-shrink: 0;
         }
         .dot-all { background: var(--accent-cyan); box-shadow: 0 0 8px var(--accent-cyan); }
-        .dot-red { background: var(--status-red); box-shadow: 0 0 8px var(--status-red); }
-        .dot-yellow { background: var(--status-yellow); box-shadow: 0 0 8px var(--status-yellow); }
-        .dot-green { background: var(--status-green); box-shadow: 0 0 8px var(--status-green); }
-        .dot-outage { background: var(--status-outage); box-shadow: 0 0 8px var(--status-outage); }
-        .dot-gas { background: var(--status-gas); box-shadow: 0 0 8px var(--status-gas); }
+        .dot-waiting { background: var(--status-waiting); box-shadow: 0 0 8px var(--status-waiting); }
+        .dot-admin { background: var(--status-admin); box-shadow: 0 0 8px var(--status-admin); }
+        .dot-resolved { background: var(--status-resolved); box-shadow: 0 0 8px var(--status-resolved); }
+        .dot-maintenance { background: var(--status-maintenance); box-shadow: 0 0 8px var(--status-maintenance); }
+        .dot-fuel { background: var(--status-fuel); box-shadow: 0 0 8px var(--status-fuel); }
 
         .counter-badge {
             font-family: var(--font-mono);
@@ -419,7 +419,7 @@
 
         .archive-mode-btn:hover, .archive-mode-btn.active {
             background: rgba(16, 185, 129, 0.22);
-            border-color: var(--status-green);
+            border-color: var(--status-resolved);
             color: #fff;
         }
 
@@ -614,11 +614,11 @@
             gap: 6px;
         }
 
-        .pill-red { background: var(--status-red-bg); color: #fb7185; border: 1px solid var(--status-red-border); }
-        .pill-yellow { background: var(--status-yellow-bg); color: #fbbf24; border: 1px solid var(--status-yellow-border); }
-        .pill-green { background: var(--status-green-bg); color: #34d399; border: 1px solid var(--status-green-border); }
-        .pill-outage { background: var(--status-outage-bg); color: #38bdf8; border: 1px solid var(--status-outage-border); }
-        .pill-gas { background: var(--status-gas-bg); color: #a5b4fc; border: 1px solid var(--status-gas-border); }
+        .pill-waiting { background: var(--status-waiting-bg); color: #f87171; border: 1px solid var(--status-waiting-border); }
+        .pill-admin { background: var(--status-admin-bg); color: #fbbf24; border: 1px solid var(--status-admin-border); }
+        .pill-resolved { background: var(--status-resolved-bg); color: #34d399; border: 1px solid var(--status-resolved-border); }
+        .pill-maintenance { background: var(--status-maintenance-bg); color: #38bdf8; border: 1px solid var(--status-maintenance-border); }
+        .pill-fuel { background: var(--status-fuel-bg); color: #c084fc; border: 1px solid var(--status-fuel-border); }
 
         .btn-close-inspector {
             width: 30px;
@@ -636,9 +636,9 @@
         }
 
         .btn-close-inspector:hover {
-            background: rgba(244, 63, 94, 0.2);
+            background: rgba(239, 68, 68, 0.2);
             color: #fff;
-            border-color: var(--status-red);
+            border-color: var(--status-waiting);
         }
 
         .inspector-body {
@@ -850,7 +850,7 @@
             bottom: 6px;
             left: 6px;
             width: 2px;
-            background: linear-gradient(180deg, var(--status-red) 0%, var(--status-yellow) 50%, var(--status-green) 100%);
+            background: linear-gradient(180deg, var(--status-waiting) 0%, var(--status-admin) 50%, var(--status-resolved) 100%);
             opacity: 0.45;
             border-radius: 2px;
         }
@@ -878,19 +878,29 @@
             box-shadow: 0 0 8px var(--accent-cyan);
         }
 
-        .timeline-step-dot.stage-red {
-            background: var(--status-red);
-            box-shadow: 0 0 8px var(--status-red);
+        .timeline-step-dot.stage-waiting {
+            background: var(--status-waiting);
+            box-shadow: 0 0 8px var(--status-waiting);
         }
 
-        .timeline-step-dot.stage-yellow {
-            background: var(--status-yellow);
-            box-shadow: 0 0 8px var(--status-yellow);
+        .timeline-step-dot.stage-admin {
+            background: var(--status-admin);
+            box-shadow: 0 0 8px var(--status-admin);
         }
 
-        .timeline-step-dot.stage-green {
-            background: var(--status-green);
-            box-shadow: 0 0 8px var(--status-green);
+        .timeline-step-dot.stage-resolved {
+            background: var(--status-resolved);
+            box-shadow: 0 0 8px var(--status-resolved);
+        }
+
+        .timeline-step-dot.stage-maintenance {
+            background: var(--status-maintenance);
+            box-shadow: 0 0 8px var(--status-maintenance);
+        }
+
+        .timeline-step-dot.stage-fuel {
+            background: var(--status-fuel);
+            box-shadow: 0 0 8px var(--status-fuel);
         }
 
         .timeline-step-head {
@@ -973,23 +983,6 @@
             line-height: 1.4 !important;
         }
 
-        /* Кастомные пульсирующие маркеры OSINT */
-        .osint-marker {
-            width: 22px;
-            height: 22px;
-            border-radius: 50%;
-            border: 2.5px solid #ffffff;
-            box-shadow: 0 0 12px rgba(0, 0, 0, 0.7);
-            position: relative;
-            transition: transform 0.2s ease;
-        }
-        .osint-marker:hover { transform: scale(1.2); }
-        .marker-red { background: var(--status-red); box-shadow: 0 0 14px var(--status-red); }
-        .marker-yellow { background: var(--status-yellow); box-shadow: 0 0 14px var(--status-yellow); }
-        .marker-green { background: var(--status-green); box-shadow: 0 0 14px var(--status-green); }
-        .marker-outage { background: var(--status-outage); box-shadow: 0 0 14px var(--status-outage); }
-        .marker-gas { background: var(--status-gas); box-shadow: 0 0 14px var(--status-gas); }
-
         /* =========================================================
            5. ЛЕНТА ПОСЛЕДНИХ СОБЫТИЙ / АРХИВ + БЛОК ВК
            ========================================================= */
@@ -1041,11 +1034,11 @@
             height: 3px;
         }
 
-        .event-card.card-red::before { background: var(--status-red); }
-        .event-card.card-yellow::before { background: var(--status-yellow); }
-        .event-card.card-green::before { background: var(--status-green); }
-        .event-card.card-outage::before { background: var(--status-outage); }
-        .event-card.card-gas::before { background: var(--status-gas); }
+        .event-card.card-waiting::before { background: var(--status-waiting); }
+        .event-card.card-admin::before { background: var(--status-admin); }
+        .event-card.card-resolved::before { background: var(--status-resolved); }
+        .event-card.card-maintenance::before { background: var(--status-maintenance); }
+        .event-card.card-fuel::before { background: var(--status-fuel); }
 
         .event-card:hover {
             background: var(--bg-card-hover);
@@ -1181,7 +1174,7 @@
 
         .state-ok { color: #34d399; }
         .state-warn { color: #fbbf24; }
-        .state-danger { color: #fb7185; }
+        .state-danger { color: #f87171; }
 
         .service-icon {
             width: 34px;
@@ -1214,7 +1207,7 @@
             font-family: var(--font-mono);
             font-size: 20px;
             font-weight: 800;
-            color: var(--status-green);
+            color: var(--status-resolved);
         }
 
         .progress-track {
@@ -1551,24 +1544,24 @@
                         <span class="counter-badge" id="cnt-all">0</span>
                     </button>
                     <button class="filter-item" data-filter="waiting" onclick="setFilter('waiting', this)">
-                        <span class="filter-left"><span class="dot dot-red"></span>Ожидают реакции</span>
+                        <span class="filter-left"><span class="dot dot-waiting"></span>Ожидают реакции</span>
                         <span class="counter-badge" id="cnt-waiting">0</span>
                     </button>
                     <button class="filter-item" data-filter="admin" onclick="setFilter('admin', this)">
-                        <span class="filter-left"><span class="dot dot-yellow"></span>В администрации</span>
+                        <span class="filter-left"><span class="dot dot-admin"></span>В администрации</span>
                         <span class="counter-badge" id="cnt-admin">0</span>
                     </button>
                     <button class="filter-item" data-filter="resolved" onclick="setFilter('resolved', this)">
-                        <span class="filter-left"><span class="dot dot-green"></span>Решено (&lt;3 дн.)</span>
+                        <span class="filter-left"><span class="dot dot-resolved"></span>Решено (&lt;3 дн.)</span>
                         <span class="counter-badge" id="cnt-resolved">0</span>
                     </button>
-                    <button class="filter-item" data-filter="outage" onclick="setFilter('outage', this)">
-                        <span class="filter-left"><span class="dot dot-outage"></span>Отключения ЖКХ</span>
-                        <span class="counter-badge" id="cnt-outage">0</span>
+                    <button class="filter-item" data-filter="maintenance" onclick="setFilter('maintenance', this)">
+                        <span class="filter-left"><span class="dot dot-maintenance"></span>Отключения ЖКХ</span>
+                        <span class="counter-badge" id="cnt-maintenance">0</span>
                     </button>
-                    <button class="filter-item" data-filter="gas" onclick="setFilter('gas', this)">
-                        <span class="filter-left"><span class="dot dot-gas"></span>АЗС и топливо</span>
-                        <span class="counter-badge" id="cnt-gas">0</span>
+                    <button class="filter-item" data-filter="fuel" onclick="setFilter('fuel', this)">
+                        <span class="filter-left"><span class="dot dot-fuel"></span>АЗС и топливо</span>
+                        <span class="counter-badge" id="cnt-fuel">0</span>
                     </button>
                 </div>
             </div>
@@ -1588,7 +1581,7 @@
             <div class="panel-section">
                 <div class="section-label">
                     <span>Архив и фильтр дат</span>
-                    <span class="mono" style="color: var(--status-green);" id="cnt-archive">0</span>
+                    <span class="mono" style="color: var(--status-resolved);" id="cnt-archive">0</span>
                 </div>
                 <div class="archive-controls">
                     <button class="archive-mode-btn" id="btn-archive-mode" onclick="toggleArchiveMode()">
@@ -1644,16 +1637,17 @@
 
                 <!-- Нижняя легенда -->
                 <div class="map-bottom-legend">
-                    <span class="legend-unit"><span class="dot dot-red"></span>Проблема</span>
-                    <span class="legend-unit"><span class="dot dot-yellow"></span>В администрации</span>
-                    <span class="legend-unit"><span class="dot dot-green"></span>Решено (3 дня на карте)</span>
-                    <span class="legend-unit"><span class="dot dot-outage"></span>ЖКХ / Ремонт</span>
+                    <span class="legend-unit"><span class="dot dot-waiting"></span>Проблема</span>
+                    <span class="legend-unit"><span class="dot dot-admin"></span>В администрации</span>
+                    <span class="legend-unit"><span class="dot dot-resolved"></span>Решено (3 дня)</span>
+                    <span class="legend-unit"><span class="dot dot-maintenance"></span>ЖКХ / Ремонт</span>
+                    <span class="legend-unit"><span class="dot dot-fuel"></span>АЗС / Топливо</span>
                 </div>
 
                 <!-- Выдвижная OSINT-карточка инспекции объекта -->
                 <div class="object-inspector" id="object-inspector">
                     <div class="inspector-header">
-                        <span class="status-pill-lg pill-red" id="insp-badge">Ожидает реакции</span>
+                        <span class="status-pill-lg pill-waiting" id="insp-badge">Ожидает реакции</span>
                         <button class="btn-close-inspector" onclick="closeInspector()" title="Закрыть карточку">✕</button>
                     </div>
 
@@ -1806,7 +1800,7 @@
                     <div class="dispatch-item">
                         <span class="dispatch-name">Экстренные службы</span>
                         <div class="dispatch-actions">
-                            <a href="tel:112" class="phone-link" style="color: #fb7185; border-color: var(--status-red-border); background: var(--status-red-bg);">112</a>
+                            <a href="tel:112" class="phone-link" style="color: #f87171; border-color: var(--status-waiting-border); background: var(--status-waiting-bg);">112</a>
                             <button class="copy-phone-btn" onclick="copyText('112', 'Номер 112 скопирован')" title="Копировать">📋</button>
                         </div>
                     </div>
@@ -1893,70 +1887,52 @@
         }
 
         /* =====================================================================
-           2. ГЛОБАЛЬНОЕ СОСТОЯНИЕ ПРИЛОЖЕНИЯ И КОНФИГУРАЦИЯ СТАТУСОВ
+           2. СЛОВАРЬ 5 СТАТУСОВ СТРОГО ПО КЛЮЧАМ DATA.JSON
            ===================================================================== */
         const STATUS_META = {
             waiting: {
-                label: 'Ожидает реакции',
-                pillClass: 'pill-red',
-                markerClass: 'marker-red',
-                cardClass: 'card-red',
-                polyColor: '#f43f5e',
+                label: 'Ожидают реакции',
+                pillClass: 'pill-waiting',
+                cardClass: 'card-waiting',
+                color: '#ef4444',
                 defaultAppeal: 'Сигнал зафиксирован от жителей, готовится обращение'
             },
             admin: {
                 label: 'В администрации',
-                pillClass: 'pill-yellow',
-                markerClass: 'marker-yellow',
-                cardClass: 'card-yellow',
-                polyColor: '#f59e0b',
+                pillClass: 'pill-admin',
+                cardClass: 'card-admin',
+                color: '#f59e0b',
                 defaultAppeal: 'Официальное обращение направлено в администрацию / «Решаем вместе»'
             },
             resolved: {
                 label: 'Решено',
-                pillClass: 'pill-green',
-                markerClass: 'marker-green',
-                cardClass: 'card-green',
-                polyColor: '#10b981',
+                pillClass: 'pill-resolved',
+                cardClass: 'card-resolved',
+                color: '#10b981',
                 defaultAppeal: 'Проблема устранена и закрыта'
             },
-            outage: {
-                label: 'Отключение ЖКХ',
-                pillClass: 'pill-outage',
-                markerClass: 'marker-outage',
-                cardClass: 'card-outage',
-                polyColor: '#0ea5e9',
+            maintenance: {
+                label: 'Отключения ЖКХ',
+                pillClass: 'pill-maintenance',
+                cardClass: 'card-maintenance',
+                color: '#0ea5e9',
                 defaultAppeal: 'На контроле диспетчерской службы города'
             },
-            gas: {
+            fuel: {
                 label: 'АЗС и топливо',
-                pillClass: 'pill-gas',
-                markerClass: 'marker-gas',
-                cardClass: 'card-gas',
-                polyColor: '#818cf8',
+                pillClass: 'pill-fuel',
+                cardClass: 'card-fuel',
+                color: '#a855f7',
                 defaultAppeal: 'Мониторинг наличия топлива на АЗС'
             }
         };
 
+        const VALID_EVENT_TYPES = new Set(['waiting', 'admin', 'resolved', 'maintenance', 'fuel']);
+
         // Приведение каждого события из data.json к единому внутреннему формату
         function normalizeEvent(ev) {
-            const typeAliasMap = {
-                waiting: 'waiting',
-                red: 'waiting',
-                emergency: 'waiting',
-                chs: 'waiting',
-                admin: 'admin',
-                yellow: 'admin',
-                resolved: 'resolved',
-                green: 'resolved',
-                outage: 'outage',
-                maintenance: 'outage',
-                jkh: 'outage',
-                gas: 'gas'
-            };
-
-            const rawType = String(ev.type || ev.status || 'waiting').trim().toLowerCase();
-            const normalizedType = typeAliasMap[rawType] || 'waiting';
+            const rawType = String(ev.type || 'waiting').trim().toLowerCase();
+            const normalizedType = VALID_EVENT_TYPES.has(rawType) ? rawType : 'waiting';
 
             // Извлечение числовых координат из полей lat / lng (или массива coords)
             const lat = ev.lat !== undefined && ev.lat !== null
@@ -2206,8 +2182,8 @@
             let waitingCnt = 0;
             let adminCnt = 0;
             let recentResolvedCnt = 0;
-            let outageCnt = 0;
-            let gasCnt = 0;
+            let maintenanceCnt = 0;
+            let fuelCnt = 0;
             let archiveCnt = 0;
             let allResolvedCnt = 0;
 
@@ -2226,8 +2202,8 @@
                 activeTotal++;
                 if (ev.normalizedType === 'waiting') waitingCnt++;
                 else if (ev.normalizedType === 'admin') adminCnt++;
-                else if (ev.normalizedType === 'outage') outageCnt++;
-                else if (ev.normalizedType === 'gas') gasCnt++;
+                else if (ev.normalizedType === 'maintenance') maintenanceCnt++;
+                else if (ev.normalizedType === 'fuel') fuelCnt++;
             });
 
             const setText = (id, val) => {
@@ -2240,8 +2216,8 @@
             setText('cnt-waiting', waitingCnt);
             setText('cnt-admin', adminCnt);
             setText('cnt-resolved', recentResolvedCnt);
-            setText('cnt-outage', outageCnt);
-            setText('cnt-gas', gasCnt);
+            setText('cnt-maintenance', maintenanceCnt);
+            setText('cnt-fuel', fuelCnt);
             setText('cnt-archive', archiveCnt);
             setText('badge-archive', archiveCnt);
 
@@ -2277,13 +2253,13 @@
                     name: 'Водоканал Людиново',
                     status: s.water || 'Нет данных',
                     icon: '💧',
-                    filter: 'outage'
+                    filter: 'maintenance'
                 },
                 {
                     name: 'Электросети (РЭС)',
                     status: s.power || 'Нет данных',
                     icon: '⚡',
-                    filter: 'outage'
+                    filter: 'maintenance'
                 },
                 {
                     name: 'Дороги и благоустройство',
@@ -2295,7 +2271,7 @@
                     name: 'Топливо на АЗС',
                     status: s.fuel || 'Нет данных',
                     icon: '⛽',
-                    filter: 'gas'
+                    filter: 'fuel'
                 }
             ];
 
@@ -2428,8 +2404,8 @@
                     waiting: '🔴 Проблемы, ожидающие реакции',
                     admin: '🟡 Обращения в администрации города',
                     resolved: '🟢 Недавно решенные проблемы (<3 дней)',
-                    outage: '💧⚡ Отключения ЖКХ и благоустройство',
-                    gas: '⛽ Мониторинг топлива на АЗС'
+                    maintenance: '💧⚡ Отключения ЖКХ и благоустройство',
+                    fuel: '⛽ Мониторинг топлива на АЗС'
                 };
                 feedHeading.textContent = `${filterNames[currentStatusFilter] || 'События'} (${filtered.length})`;
             }
@@ -2450,7 +2426,7 @@
 
                 const popupHtml = `
                     <div style="min-width: 180px;">
-                        <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: ${meta.polyColor}; margin-bottom: 3px;">
+                        <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: ${meta.color}; margin-bottom: 3px;">
                             ${meta.label}
                         </div>
                         <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">${escapeHtml(ev.title)}</div>
@@ -2461,20 +2437,20 @@
                 if (ev.hasPolygon) {
                     // Полупрозрачная залитая зона (L.polygon) в цвет категории события
                     const poly = L.polygon(ev.polygon, {
-                        color: meta.polyColor,
-                        fillColor: meta.polyColor,
-                        fillOpacity: 0.25,
-                        weight: 1.5,
-                        opacity: 0.9
+                        color: meta.color,
+                        fillColor: meta.color,
+                        fillOpacity: 0.26,
+                        weight: 2,
+                        opacity: 0.92
                     }).addTo(map);
 
                     poly.bindPopup(popupHtml);
 
                     poly.on('mouseover', () => {
-                        poly.setStyle({ fillOpacity: 0.38, weight: 2.5 });
+                        poly.setStyle({ fillOpacity: 0.4, weight: 3 });
                     });
                     poly.on('mouseout', () => {
-                        poly.setStyle({ fillOpacity: 0.25, weight: 1.5 });
+                        poly.setStyle({ fillOpacity: 0.26, weight: 2 });
                     });
 
                     poly.on('click', () => {
@@ -2491,13 +2467,13 @@
                     polygonLayer = poly;
                     primaryLayer = poly;
                 } else if (ev.hasCoords) {
-                    // Обычная круглая точка (L.circleMarker) по координатам lat и lng
+                    // Круглая точка (L.circleMarker) по координатам lat и lng в цвет категории
                     const circleMarker = L.circleMarker([ev.lat, ev.lng], {
                         radius: 9,
                         color: '#ffffff',
                         weight: 2.5,
                         opacity: 1,
-                        fillColor: meta.polyColor,
+                        fillColor: meta.color,
                         fillOpacity: 0.95
                     }).addTo(map);
 
@@ -2687,13 +2663,17 @@
 
             steps.forEach((step, idx) => {
                 const lowerStage = String(step.stage || '').toLowerCase();
-                let dotClass = '';
+                let dotClass = `stage-${ev.normalizedType}`;
                 if (lowerStage.includes('решен') || lowerStage.includes('закрыт') || lowerStage.includes('устран') || (idx === steps.length - 1 && ev.normalizedType === 'resolved')) {
-                    dotClass = 'stage-green';
-                } else if (lowerStage.includes('администрац') || lowerStage.includes('заявк') || lowerStage.includes('работ') || lowerStage.includes('передан')) {
-                    dotClass = 'stage-yellow';
-                } else if (idx === 0 || lowerStage.includes('проблем') || lowerStage.includes('фиксац') || lowerStage.includes('сигнал')) {
-                    dotClass = 'stage-red';
+                    dotClass = 'stage-resolved';
+                } else if (lowerStage.includes('администрац') || lowerStage.includes('заявк') || lowerStage.includes('передан')) {
+                    dotClass = 'stage-admin';
+                } else if (lowerStage.includes('жкх') || lowerStage.includes('отключ') || lowerStage.includes('водоканал') || lowerStage.includes('ремонт')) {
+                    dotClass = 'stage-maintenance';
+                } else if (lowerStage.includes('азс') || lowerStage.includes('топлив') || lowerStage.includes('бензин')) {
+                    dotClass = 'stage-fuel';
+                } else if (idx === 0 && ev.normalizedType === 'waiting') {
+                    dotClass = 'stage-waiting';
                 }
 
                 const stepDiv = document.createElement('div');
