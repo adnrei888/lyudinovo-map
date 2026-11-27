@@ -1943,11 +1943,15 @@
             const typeAliasMap = {
                 waiting: 'waiting',
                 red: 'waiting',
+                emergency: 'waiting',
+                chs: 'waiting',
                 admin: 'admin',
                 yellow: 'admin',
                 resolved: 'resolved',
                 green: 'resolved',
                 outage: 'outage',
+                maintenance: 'outage',
+                jkh: 'outage',
                 gas: 'gas'
             };
 
@@ -1962,6 +1966,14 @@
                 ? parseFloat(ev.lng)
                 : (Array.isArray(ev.coords) ? parseFloat(ev.coords[1]) : NaN);
             const hasCoords = !Number.isNaN(lat) && !Number.isNaN(lng);
+
+            // Нормализация необязательного массива полигона [[lat, lng], [lat, lng], ...]
+            const normalizedPolygon = Array.isArray(ev.polygon)
+                ? ev.polygon
+                    .filter(pt => Array.isArray(pt) && pt.length >= 2 && !Number.isNaN(parseFloat(pt[0])) && !Number.isNaN(parseFloat(pt[1])))
+                    .map(pt => [parseFloat(pt[0]), parseFloat(pt[1])])
+                : [];
+            const hasPolygon = normalizedPolygon.length >= 3;
 
             // Разбор строки даты формата "YYYY-MM-DD HH:MM" или "YYYY-MM-DD"
             const rawDate = String(ev.date || '').trim();
@@ -1987,6 +1999,8 @@
                 lat,
                 lng,
                 hasCoords,
+                polygon: normalizedPolygon,
+                hasPolygon,
                 dateOnly,
                 timeOnly,
                 history: normalizedHistory
@@ -1994,36 +2008,122 @@
         }
 
         let appData = {
-            meta: {},
             services: {},
-            events: []
+            events: [],
+            vkUrl: 'https://vk.com',
+            updatedAt: ''
         };
 
+        let activeLayers = [];
         let currentStatusFilter = 'all';
         let isArchiveMode = false;
-        let selectedYear = 'all';
-        let selectedMonth = 'all';
-        let selectedExactDate = '';
-        let activeLayers = [];
         let currentInspectedEvent = null;
 
         /* =====================================================================
-           3. ПРЯМАЯ ЗАГРУЗКА ВНЕШНЕГО ФАЙЛА ./DATA.JSON (БЕЗ ДЕМО-ДАННЫХ)
+           3. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ (ДАТЫ, БЕЗОПАСНЫЙ HTML, УВЕДОМЛЕНИЯ)
+           ===================================================================== */
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function parseEventDate(dateStr) {
+            if (!dateStr) return null;
+            const clean = String(dateStr).trim();
+
+            // Формат YYYY-MM-DD или YYYY-MM-DD HH:MM
+            const isoMatch = clean.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+            if (isoMatch) {
+                const year = parseInt(isoMatch[1], 10);
+                const month = parseInt(isoMatch[2], 10) - 1;
+                const day = parseInt(isoMatch[3], 10);
+                const hour = isoMatch[4] ? parseInt(isoMatch[4], 10) : 12;
+                const minute = isoMatch[5] ? parseInt(isoMatch[5], 10) : 0;
+                return new Date(year, month, day, hour, minute);
+            }
+
+            // Формат DD.MM.YYYY или DD.MM.YYYY HH:MM
+            const ruMatch = clean.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:[ T](\d{2}):(\d{2}))?/);
+            if (ruMatch) {
+                const day = parseInt(ruMatch[1], 10);
+                const month = parseInt(ruMatch[2], 10) - 1;
+                const year = parseInt(ruMatch[3], 10);
+                const hour = ruMatch[4] ? parseInt(ruMatch[4], 10) : 12;
+                const minute = ruMatch[5] ? parseInt(ruMatch[5], 10) : 0;
+                return new Date(year, month, day, hour, minute);
+            }
+
+            const fallback = new Date(clean);
+            return Number.isNaN(fallback.getTime()) ? null : fallback;
+        }
+
+        function formatRuDate(dateObj) {
+            if (!dateObj || Number.isNaN(dateObj.getTime())) return '';
+            const dd = String(dateObj.getDate()).padStart(2, '0');
+            const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const yyyy = dateObj.getFullYear();
+            return `${dd}.${mm}.${yyyy}`;
+        }
+
+        function isArchivedResolved(ev) {
+            if (ev.normalizedType !== 'resolved') return false;
+            const parsed = parseEventDate(ev.date || ev.dateOnly);
+            if (!parsed) return false;
+            const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+            return (Date.now() - parsed.getTime()) > threeDaysMs;
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(() => toast.remove(), 220);
+            }, 2600);
+        }
+
+        function copyText(text, toastMessage) {
+            if (!text) return;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.setAttribute('readonly', '');
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(toastMessage || `Скопировано: ${text}`);
+            } catch (err) {
+                console.error('Не удалось скопировать текст:', err);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        /* =====================================================================
+           4. ПРЯМАЯ ЗАГРУЗКА ВНЕШНЕГО DATA.JSON БЕЗ КЭШИРОВАНИЯ
            ===================================================================== */
         async function loadDataFromJson() {
             try {
-                // В среде предпросмотра (blob: / about:) относительный путь ./data.json не имеет базового каталога
+                // В песочнице предпросмотра (blob:/about:) относительный fetch не имеет базового HTTP-пути
                 if (window.location.protocol === 'blob:' || window.location.protocol === 'about:') {
-                    appData = {
-                        meta: {},
-                        services: {},
-                        events: []
-                    };
-                    initializeDashboard();
+                    updateCounters();
+                    renderServices();
+                    renderMapAndFeed();
                     return;
                 }
 
-                // Формируем корректный URL относительно текущей страницы и добавляем параметр от кэширования
                 const dataUrl = new URL('./data.json', window.location.href);
                 dataUrl.searchParams.set('v', String(Date.now()));
 
@@ -2032,202 +2132,201 @@
                 });
 
                 if (!response.ok) {
-                    throw new Error(`Ошибка HTTP ${response.status} при загрузке ./data.json`);
+                    throw new Error(`HTTP ${response.status} при загрузке data.json`);
                 }
 
-                const parsed = await response.json();
-                if (!parsed || !Array.isArray(parsed.events)) {
-                    throw new Error('Некорректная структура ./data.json: ожидается объект с массивом "events"');
+                const rawData = await response.json();
+                const rawEvents = Array.isArray(rawData.events) ? rawData.events : [];
+
+                appData = {
+                    services: (rawData.services && typeof rawData.services === 'object') ? rawData.services : {},
+                    events: rawEvents.map(normalizeEvent),
+                    vkUrl: rawData.vkUrl || rawData.vk_url || 'https://vk.com',
+                    updatedAt: rawData.updatedAt || rawData.updated_at || ''
+                };
+
+                // Обновляем ссылки на ВК, если заданы в data.json
+                const headerVk = document.getElementById('header-vk-link');
+                const bannerVk = document.getElementById('banner-vk-link');
+                if (headerVk && appData.vkUrl) headerVk.href = appData.vkUrl;
+                if (bannerVk && appData.vkUrl) bannerVk.href = appData.vkUrl;
+
+                const footerUpdated = document.getElementById('footer-updated');
+                if (footerUpdated) {
+                    footerUpdated.textContent = appData.updatedAt
+                        ? `Обновлено: ${appData.updatedAt}`
+                        : `Синхронизация: ${new Date().toLocaleDateString('ru-RU')}`;
                 }
 
-                appData = {
-                    meta: parsed.meta || {},
-                    services: parsed.services || {},
-                    events: parsed.events.map(normalizeEvent)
-                };
-
-                initializeDashboard();
-
-            } catch (err) {
-                console.error('Ошибка при загрузке или разборе ./data.json:', err);
-                appData = {
-                    meta: {},
-                    services: {},
-                    events: []
-                };
-                initializeDashboard();
+                populateYearFilter();
+                updateCounters();
+                renderServices();
+                renderMapAndFeed();
+            } catch (error) {
+                console.error('Ошибка загрузки или разбора data.json:', error);
+                updateCounters();
+                renderServices();
+                renderMapAndFeed();
             }
         }
 
         /* =====================================================================
-           4. ЛОГИКА РАЗДЕЛЕНИЯ НА АКТИВНЫЕ И АРХИВНЫЕ (>3 ДНЕЙ ДЛЯ РЕШЕННЫХ)
+           5. ФИЛЬТРАЦИЯ, СЧЕТЧИКИ И СЕРВИСЫ ГОРОДА
            ===================================================================== */
-        function isEventArchived(ev) {
-            const item = ev.normalizedType ? ev : normalizeEvent(ev);
-            if (item.normalizedType !== 'resolved') return false;
-            if (!item.dateOnly || item.dateOnly.length < 10) return false;
-
-            const [yr, mo, dy] = item.dateOnly.split('-').map(Number);
-            if (!yr || !mo || !dy) return false;
-
-            const eventDate = new Date(yr, mo - 1, dy);
-            const now = new Date();
-            const todayZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            const diffDays = (todayZero - eventDate) / (1000 * 60 * 60 * 24);
-            return diffDays > 3;
-        }
-
-        function initializeDashboard() {
-            if (appData.meta && appData.meta.vkGroupUrl) {
-                document.getElementById('header-vk-link').href = appData.meta.vkGroupUrl;
-                document.getElementById('banner-vk-link').href = appData.meta.vkGroupUrl;
-            }
-
-            // Отображаем время последнего обновления из meta или по самой свежей записи
-            const footerUpdated = document.getElementById('footer-updated');
-            if (appData.meta && appData.meta.updatedAt) {
-                footerUpdated.textContent = `Актуальность базы: ${appData.meta.updatedAt}`;
-            } else if (appData.events.length > 0) {
-                const latest = [...appData.events]
-                    .map(e => e.date)
-                    .filter(Boolean)
-                    .sort()
-                    .pop();
-                footerUpdated.textContent = `Последний сигнал: ${latest || '—'}`;
-            }
-
-            populateYearSelect();
-            updateCountersAndStats();
-            renderServicesPanel();
-            renderMapAndFeed();
-        }
-
-        // Динамическое заполнение списка годов из событий data.json
-        function populateYearSelect() {
+        function populateYearFilter() {
             const yearSelect = document.getElementById('filter-year');
-            const years = new Set();
+            if (!yearSelect) return;
+
+            const currentVal = yearSelect.value;
+            const yearsSet = new Set();
+
             appData.events.forEach(ev => {
                 if (ev.dateOnly && ev.dateOnly.length >= 4) {
-                    years.add(ev.dateOnly.slice(0, 4));
+                    const y = ev.dateOnly.slice(0, 4);
+                    if (/^\d{4}$/.test(y)) yearsSet.add(y);
                 }
             });
 
-            const sortedYears = Array.from(years).sort((a, b) => b.localeCompare(a));
+            const sortedYears = Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
             yearSelect.innerHTML = '<option value="all">Все годы</option>';
-            sortedYears.forEach(yr => {
+            sortedYears.forEach(y => {
                 const opt = document.createElement('option');
-                opt.value = yr;
-                opt.textContent = `${yr} год`;
+                opt.value = y;
+                opt.textContent = `${y} год`;
                 yearSelect.appendChild(opt);
             });
+
+            if (sortedYears.includes(currentVal)) {
+                yearSelect.value = currentVal;
+            }
         }
 
-        // Динамический пересчет всех счетчиков в левой панели и индекса отработки
-        function updateCountersAndStats() {
-            let cntAllActive = 0;
-            let cntWaiting = 0;
-            let cntAdmin = 0;
-            let cntResolvedFresh = 0;
-            let cntOutage = 0;
-            let cntGas = 0;
-            let cntArchived = 0;
-            let totalResolvedAllTime = 0;
+        function updateCounters() {
+            let activeTotal = 0;
+            let waitingCnt = 0;
+            let adminCnt = 0;
+            let recentResolvedCnt = 0;
+            let outageCnt = 0;
+            let gasCnt = 0;
+            let archiveCnt = 0;
+            let allResolvedCnt = 0;
 
             appData.events.forEach(ev => {
-                const type = ev.normalizedType;
-                const archived = isEventArchived(ev);
-
-                if (type === 'resolved') {
-                    totalResolvedAllTime++;
+                if (ev.normalizedType === 'resolved') {
+                    allResolvedCnt++;
+                    if (isArchivedResolved(ev)) {
+                        archiveCnt++;
+                        return;
+                    }
+                    recentResolvedCnt++;
+                    activeTotal++;
+                    return;
                 }
 
-                if (archived) {
-                    cntArchived++;
-                } else {
-                    cntAllActive++;
-                    if (type === 'waiting') cntWaiting++;
-                    if (type === 'admin') cntAdmin++;
-                    if (type === 'resolved') cntResolvedFresh++;
-                    if (type === 'outage') cntOutage++;
-                    if (type === 'gas') cntGas++;
-                }
+                activeTotal++;
+                if (ev.normalizedType === 'waiting') waitingCnt++;
+                else if (ev.normalizedType === 'admin') adminCnt++;
+                else if (ev.normalizedType === 'outage') outageCnt++;
+                else if (ev.normalizedType === 'gas') gasCnt++;
             });
 
-            document.getElementById('total-active-label').textContent = cntAllActive;
-            document.getElementById('cnt-all').textContent = cntAllActive;
-            document.getElementById('cnt-waiting').textContent = cntWaiting;
-            document.getElementById('cnt-admin').textContent = cntAdmin;
-            document.getElementById('cnt-resolved').textContent = cntResolvedFresh;
-            document.getElementById('cnt-outage').textContent = cntOutage;
-            document.getElementById('cnt-gas').textContent = cntGas;
-            document.getElementById('cnt-archive').textContent = cntArchived;
-            document.getElementById('badge-archive').textContent = cntArchived;
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = String(val);
+            };
 
-            // Расчет процента решенных обращений
-            const totalCivicIssues = cntWaiting + cntAdmin + totalResolvedAllTime;
-            const percent = totalCivicIssues > 0 ? Math.round((totalResolvedAllTime / totalCivicIssues) * 100) : 0;
+            setText('total-active-label', activeTotal);
+            setText('cnt-all', activeTotal);
+            setText('cnt-waiting', waitingCnt);
+            setText('cnt-admin', adminCnt);
+            setText('cnt-resolved', recentResolvedCnt);
+            setText('cnt-outage', outageCnt);
+            setText('cnt-gas', gasCnt);
+            setText('cnt-archive', archiveCnt);
+            setText('badge-archive', archiveCnt);
 
-            document.getElementById('stat-percent').textContent = `${percent}%`;
-            document.getElementById('stat-bar').style.width = `${percent}%`;
-            document.getElementById('stat-solved-text').textContent = `Решено: ${totalResolvedAllTime}`;
-            document.getElementById('stat-total-text').textContent = `Обращений: ${totalCivicIssues}`;
+            // Обновление индекса отработки в правой панели
+            const totalAll = appData.events.length;
+            const percent = totalAll > 0 ? Math.round((allResolvedCnt / totalAll) * 100) : 0;
+            setText('stat-percent', `${percent}%`);
+            setText('stat-solved-text', `Решено: ${allResolvedCnt}`);
+            setText('stat-total-text', `Всего: ${totalAll}`);
+
+            const statBar = document.getElementById('stat-bar');
+            if (statBar) statBar.style.width = `${percent}%`;
         }
 
-        // Отрисовка информеров городских служб справа из объекта services в data.json
-        function renderServicesPanel() {
+        function classifyServiceTone(statusText) {
+            const lower = String(statusText || '').toLowerCase();
+            if (!lower || lower.includes('штат') || lower.includes('норма') || lower.includes('в наличии') || lower.includes('без сбоев')) {
+                return 'state-ok';
+            }
+            if (lower.includes('без воды') || lower.includes('авар') || lower.includes('отключ') || lower.includes('нет ') || lower.includes('крит')) {
+                return 'state-danger';
+            }
+            return 'state-warn';
+        }
+
+        function renderServices() {
             const container = document.getElementById('services-list');
-            container.innerHTML = '';
+            if (!container) return;
 
-            const srvObj = (appData.services && typeof appData.services === 'object' && !Array.isArray(appData.services))
-                ? appData.services
-                : {};
-
-            const servicesConfig = [
-                { key: 'water', name: 'Водоканал Людиново', icon: '💧', filterCategory: 'outage' },
-                { key: 'power', name: 'Электросети (РЭС)', icon: '⚡', filterCategory: 'outage' },
-                { key: 'roads', name: 'Благоустройство и дороги', icon: '🚧', filterCategory: 'admin' },
-                { key: 'fuel', name: 'Топливо на АЗС', icon: '⛽', filterCategory: 'gas' }
+            const s = appData.services || {};
+            const items = [
+                {
+                    name: 'Водоканал Людиново',
+                    status: s.water || 'Нет данных',
+                    icon: '💧',
+                    filter: 'outage'
+                },
+                {
+                    name: 'Электросети (РЭС)',
+                    status: s.power || 'Нет данных',
+                    icon: '⚡',
+                    filter: 'outage'
+                },
+                {
+                    name: 'Дороги и благоустройство',
+                    status: s.roads || 'Нет данных',
+                    icon: '🚧',
+                    filter: 'admin'
+                },
+                {
+                    name: 'Топливо на АЗС',
+                    status: s.fuel || 'Нет данных',
+                    icon: '⛽',
+                    filter: 'gas'
+                }
             ];
 
-            servicesConfig.forEach(cfg => {
-                const statusText = srvObj[cfg.key] ? String(srvObj[cfg.key]) : 'Нет данных';
-                const lower = statusText.toLowerCase();
-
-                let stateClass = 'state-warn';
-                if (lower.includes('штатн') || lower.includes('в наличии') || lower.includes('норм')) {
-                    stateClass = 'state-ok';
-                } else if (lower.includes('без воды') || lower.includes('без света') || lower.includes('авар') || lower.includes('отключ')) {
-                    stateClass = 'state-danger';
-                }
-
+            container.innerHTML = '';
+            items.forEach(item => {
+                const toneClass = classifyServiceTone(item.status);
                 const card = document.createElement('div');
                 card.className = 'service-card';
                 card.innerHTML = `
                     <div>
-                        <div class="service-name">${escapeHtml(cfg.name)}</div>
-                        <div class="service-status ${stateClass}">${escapeHtml(statusText)}</div>
+                        <div class="service-name">${escapeHtml(item.name)}</div>
+                        <div class="service-status ${toneClass}">${escapeHtml(item.status)}</div>
                     </div>
-                    <div class="service-icon">${cfg.icon}</div>
+                    <div class="service-icon">${item.icon}</div>
                 `;
                 card.onclick = () => {
-                    const targetBtn = document.querySelector(`.filter-item[data-filter="${cfg.filterCategory}"]`);
-                    if (targetBtn) {
-                        setFilter(cfg.filterCategory, targetBtn);
-                        showToast(`Фильтр: ${cfg.name}`);
-                    }
+                    const targetBtn = document.querySelector(`.filter-item[data-filter="${item.filter}"]`);
+                    setFilter(item.filter, targetBtn);
                 };
                 container.appendChild(card);
             });
         }
 
-        /* =====================================================================
-           5. ОТРИСОВКА КАРТЫ И ЛЕНТЫ СОБЫТИЙ ПО ТЕКУЩИМ ФИЛЬТРАМ
-           ===================================================================== */
         function getFilteredEvents() {
-            return appData.events.filter(ev => {
-                const archived = isEventArchived(ev);
+            const yearVal = document.getElementById('filter-year')?.value || 'all';
+            const monthVal = document.getElementById('filter-month')?.value || 'all';
+            const exactDateVal = document.getElementById('filter-exact-date')?.value || '';
 
-                // Режим архива vs активная карта
+            return appData.events.filter(ev => {
+                const archived = isArchivedResolved(ev);
+
                 if (isArchiveMode) {
                     if (!archived) return false;
                 } else {
@@ -2237,30 +2336,80 @@
                     }
                 }
 
-                // Фильтрация по датам (Год / Месяц / Точная дата YYYY-MM-DD)
-                if (selectedExactDate) {
-                    if (ev.dateOnly !== selectedExactDate) return false;
-                } else if (ev.dateOnly) {
-                    const [yr, mo] = ev.dateOnly.split('-');
-                    if (selectedYear !== 'all' && yr !== selectedYear) return false;
-                    if (selectedMonth !== 'all' && mo !== selectedMonth) return false;
+                // Фильтрация по датам
+                if (exactDateVal) {
+                    return ev.dateOnly === exactDateVal;
+                }
+                if (yearVal !== 'all') {
+                    if (!ev.dateOnly.startsWith(yearVal)) return false;
+                }
+                if (monthVal !== 'all') {
+                    const parts = ev.dateOnly.split('-');
+                    if (parts.length < 2 || parts[1] !== monthVal) return false;
                 }
 
                 return true;
             });
         }
 
-        function createOsintIcon(typeKey) {
-            const meta = STATUS_META[typeKey] || STATUS_META.waiting;
-            return L.divIcon({
-                className: '',
-                html: `<div class="osint-marker ${meta.markerClass}"></div>`,
-                iconSize: [22, 22],
-                iconAnchor: [11, 11],
-                popupAnchor: [0, -12]
-            });
+        function setFilter(filterType, btnEl) {
+            isArchiveMode = false;
+            currentStatusFilter = filterType;
+
+            document.getElementById('btn-archive-mode')?.classList.remove('active');
+            document.querySelectorAll('.filter-item').forEach(btn => btn.classList.remove('active'));
+
+            if (btnEl) {
+                btnEl.classList.add('active');
+            } else {
+                const fallbackBtn = document.querySelector(`.filter-item[data-filter="${filterType}"]`);
+                if (fallbackBtn) fallbackBtn.classList.add('active');
+            }
+
+            renderMapAndFeed();
         }
 
+        function toggleArchiveMode() {
+            isArchiveMode = !isArchiveMode;
+            const archiveBtn = document.getElementById('btn-archive-mode');
+
+            if (isArchiveMode) {
+                archiveBtn?.classList.add('active');
+                document.querySelectorAll('.filter-item').forEach(btn => btn.classList.remove('active'));
+            } else {
+                archiveBtn?.classList.remove('active');
+                const activeFilterBtn = document.querySelector(`.filter-item[data-filter="${currentStatusFilter}"]`);
+                if (activeFilterBtn) activeFilterBtn.classList.add('active');
+            }
+
+            renderMapAndFeed();
+        }
+
+        function applyDateFilters() {
+            renderMapAndFeed();
+        }
+
+        function resetAllFilters() {
+            const yearEl = document.getElementById('filter-year');
+            const monthEl = document.getElementById('filter-month');
+            const exactEl = document.getElementById('filter-exact-date');
+            if (yearEl) yearEl.value = 'all';
+            if (monthEl) monthEl.value = 'all';
+            if (exactEl) exactEl.value = '';
+            renderMapAndFeed();
+            showToast('Фильтры дат сброшены');
+        }
+
+        function flyToDistrict(lat, lng, zoom, name) {
+            map.flyTo([lat, lng], zoom, { duration: 0.85 });
+            if (name) {
+                showToast(`Район: ${name}`);
+            }
+        }
+
+        /* =====================================================================
+           6. ОТРИСОВКА ПОЛИГОНОВ И ТОЧЕК НА КАРТЕ 2ГИС + ЛЕНТА СОБЫТИЙ
+           ===================================================================== */
         function renderMapAndFeed() {
             // Очищаем предыдущие слои с карты
             activeLayers.forEach(layer => map.removeLayer(layer));
@@ -2297,44 +2446,85 @@
             filtered.forEach(ev => {
                 const meta = STATUS_META[ev.normalizedType] || STATUS_META.waiting;
                 let primaryLayer = null;
+                let polygonLayer = null;
 
-                // Если задан полигон (зона отключения воды/света или ремонта)
-                if (Array.isArray(ev.polygon) && ev.polygon.length >= 3) {
+                const popupHtml = `
+                    <div style="min-width: 180px;">
+                        <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: ${meta.polyColor}; margin-bottom: 3px;">
+                            ${meta.label}
+                        </div>
+                        <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">${escapeHtml(ev.title)}</div>
+                        <div style="color: #94a3b8; font-size: 11px;">${escapeHtml(ev.address || '')}</div>
+                    </div>
+                `;
+
+                if (ev.hasPolygon) {
+                    // Полупрозрачная залитая зона (L.polygon) в цвет категории события
                     const poly = L.polygon(ev.polygon, {
                         color: meta.polyColor,
                         fillColor: meta.polyColor,
-                        fillOpacity: 0.24,
-                        weight: 2
+                        fillOpacity: 0.25,
+                        weight: 1.5,
+                        opacity: 0.9
                     }).addTo(map);
 
-                    poly.on('click', () => openInspector(ev));
+                    poly.bindPopup(popupHtml);
+
+                    poly.on('mouseover', () => {
+                        poly.setStyle({ fillOpacity: 0.38, weight: 2.5 });
+                    });
+                    poly.on('mouseout', () => {
+                        poly.setStyle({ fillOpacity: 0.25, weight: 1.5 });
+                    });
+
+                    poly.on('click', () => {
+                        map.fitBounds(poly.getBounds(), {
+                            padding: [60, 60],
+                            maxZoom: 16,
+                            animate: true,
+                            duration: 0.8
+                        });
+                        openInspector(ev);
+                    });
+
                     activeLayers.push(poly);
+                    polygonLayer = poly;
                     primaryLayer = poly;
-                }
+                } else if (ev.hasCoords) {
+                    // Обычная круглая точка (L.circleMarker) по координатам lat и lng
+                    const circleMarker = L.circleMarker([ev.lat, ev.lng], {
+                        radius: 9,
+                        color: '#ffffff',
+                        weight: 2.5,
+                        opacity: 1,
+                        fillColor: meta.polyColor,
+                        fillOpacity: 0.95
+                    }).addTo(map);
 
-                // Точечный маркер события по полям lat и lng
-                if (ev.hasCoords) {
-                    const marker = L.marker([ev.lat, ev.lng], { icon: createOsintIcon(ev.normalizedType) }).addTo(map);
-                    marker.bindPopup(`
-                        <div style="min-width: 180px;">
-                            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: ${meta.polyColor}; margin-bottom: 3px;">
-                                ${meta.label}
-                            </div>
-                            <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">${escapeHtml(ev.title)}</div>
-                            <div style="color: #94a3b8; font-size: 11px;">${escapeHtml(ev.address || '')}</div>
-                        </div>
-                    `);
+                    circleMarker.bindPopup(popupHtml);
 
-                    marker.on('click', () => openInspector(ev));
-                    activeLayers.push(marker);
-                    primaryLayer = marker;
+                    circleMarker.on('mouseover', () => {
+                        circleMarker.setRadius(11);
+                    });
+                    circleMarker.on('mouseout', () => {
+                        circleMarker.setRadius(9);
+                    });
+
+                    circleMarker.on('click', () => {
+                        openInspector(ev);
+                    });
+
+                    activeLayers.push(circleMarker);
+                    primaryLayer = circleMarker;
                 }
 
                 // Карточка в ленте под картой
                 const hasHistory = Array.isArray(ev.history) && ev.history.length > 0;
                 const footerLeftText = hasHistory
                     ? `🕒 Хронология (${ev.history.length} эт.)`
-                    : (ev.photo && ev.photo.trim() !== '' ? '📷 Есть фотофиксация' : '📄 Карточка объекта');
+                    : (ev.hasPolygon
+                        ? '🗺️ Зона на карте'
+                        : (ev.photo && ev.photo.trim() !== '' ? '📷 Есть фотофиксация' : '📄 Карточка объекта'));
 
                 const card = document.createElement('div');
                 card.className = `event-card ${meta.cardClass}`;
@@ -2349,16 +2539,24 @@
                     </div>
                     <div class="event-card-footer">
                         <span>${footerLeftText}</span>
-                        <span>На карту →</span>
+                        <span>${ev.hasPolygon ? 'Показать зону →' : 'На карту →'}</span>
                     </div>
                 `;
 
                 card.onclick = () => {
-                    if (ev.hasCoords) {
+                    if (polygonLayer) {
+                        map.fitBounds(polygonLayer.getBounds(), {
+                            padding: [60, 60],
+                            maxZoom: 16,
+                            animate: true,
+                            duration: 0.8
+                        });
+                        polygonLayer.openPopup();
+                    } else if (ev.hasCoords) {
                         map.flyTo([ev.lat, ev.lng], 16, { duration: 0.8 });
-                    }
-                    if (primaryLayer && primaryLayer.openPopup) {
-                        primaryLayer.openPopup();
+                        if (primaryLayer && primaryLayer.openPopup) {
+                            primaryLayer.openPopup();
+                        }
                     }
                     openInspector(ev);
                     document.getElementById('map-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2369,237 +2567,11 @@
         }
 
         /* =====================================================================
-           6. УПРАВЛЕНИЕ ФИЛЬТРАМИ, РАЙОНАМИ И КАРТОЧКОЙ ИНСПЕКЦИИ
+           7. КАРТОЧКА ИНСПЕКЦИИ ОБЪЕКТА, ИСТОРИЯ (БЫЛО → СТАЛО) И LIGHTBOX
            ===================================================================== */
-        function setFilter(statusKey, btnEl) {
-            isArchiveMode = false;
-            currentStatusFilter = statusKey;
-            document.getElementById('btn-archive-mode').classList.remove('active');
-
-            document.querySelectorAll('.filter-item').forEach(el => el.classList.remove('active'));
-            if (btnEl) btnEl.classList.add('active');
-
-            closeInspector();
-            renderMapAndFeed();
-        }
-
-        function toggleArchiveMode() {
-            isArchiveMode = !isArchiveMode;
-            const archiveBtn = document.getElementById('btn-archive-mode');
-
-            if (isArchiveMode) {
-                archiveBtn.classList.add('active');
-                document.querySelectorAll('.filter-item').forEach(el => el.classList.remove('active'));
-            } else {
-                archiveBtn.classList.remove('active');
-                const allBtn = document.querySelector('.filter-item[data-filter="all"]');
-                if (allBtn) allBtn.classList.add('active');
-                currentStatusFilter = 'all';
-            }
-
-            closeInspector();
-            renderMapAndFeed();
-        }
-
-        function applyDateFilters() {
-            selectedYear = document.getElementById('filter-year').value;
-            selectedMonth = document.getElementById('filter-month').value;
-            selectedExactDate = document.getElementById('filter-exact-date').value;
-            renderMapAndFeed();
-        }
-
-        function resetAllFilters() {
-            document.getElementById('filter-year').value = 'all';
-            document.getElementById('filter-month').value = 'all';
-            document.getElementById('filter-exact-date').value = '';
-            selectedYear = 'all';
-            selectedMonth = 'all';
-            selectedExactDate = '';
-            renderMapAndFeed();
-            showToast('Фильтры дат сброшены');
-        }
-
-        function flyToDistrict(lat, lng, zoom, name) {
-            map.flyTo([lat, lng], zoom, { duration: 0.9 });
-            showToast(`Район: ${name}`);
-        }
-
-        /* =====================================================================
-           7. ИНСПЕКТОР ОБЪЕКТА, ТАЙМЛАЙН ИСТОРИИ И ПОЛНОЭКРАННЫЙ LIGHTBOX
-           ===================================================================== */
-        function parseFlexibleDate(dateStr) {
-            const raw = String(dateStr || '').trim();
-            if (!raw) return null;
-
-            const [datePart, timePart] = raw.split(/\s+/);
-            let year, month, day;
-
-            if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
-                [year, month, day] = datePart.split('-').map(Number);
-            } else if (/^\d{2}\.\d{2}\.\d{4}$/.test(datePart)) {
-                [day, month, year] = datePart.split('.').map(Number);
-            } else {
-                return {
-                    dateObj: null,
-                    formattedDate: datePart,
-                    formattedFull: raw
-                };
-            }
-
-            const dateObj = new Date(year, month - 1, day);
-            const dd = String(day).padStart(2, '0');
-            const mm = String(month).padStart(2, '0');
-            const formattedDate = `${dd}.${mm}.${year}`;
-            const formattedFull = timePart ? `${formattedDate} • ${timePart}` : formattedDate;
-
-            return { dateObj, formattedDate, formattedFull };
-        }
-
-        function detectTimelineStageClass(stageText) {
-            const s = String(stageText || '').toLowerCase();
-            if (s.includes('решен') || s.includes('устран') || s.includes('закрыт') || s.includes('стало') || s.includes('выполн') || s.includes('убран')) {
-                return 'stage-green';
-            }
-            if (s.includes('администрац') || s.includes('обращен') || s.includes('заявк') || s.includes('работ') || s.includes('решаем вместе')) {
-                return 'stage-yellow';
-            }
-            if (s.includes('проблем') || s.includes('жалоб') || s.includes('фиксац') || s.includes('было') || s.includes('сигнал')) {
-                return 'stage-red';
-            }
-            return '';
-        }
-
-        function switchInspectorTab(tabName) {
-            const overviewPanel = document.getElementById('insp-tab-overview');
-            const historyPanel = document.getElementById('insp-tab-history');
-            const overviewBtn = document.getElementById('tab-btn-overview');
-            const historyBtn = document.getElementById('tab-btn-history');
-
-            if (tabName === 'history') {
-                overviewPanel.style.display = 'none';
-                historyPanel.style.display = 'flex';
-                overviewBtn.classList.remove('active');
-                historyBtn.classList.add('active');
-            } else {
-                historyPanel.style.display = 'none';
-                overviewPanel.style.display = 'flex';
-                historyBtn.classList.remove('active');
-                overviewBtn.classList.add('active');
-            }
-        }
-
-        function renderInspectorHistory(ev) {
-            const countBadge = document.getElementById('insp-history-count');
-            const durationBox = document.getElementById('insp-duration-box');
-            const durationLabel = document.getElementById('insp-duration-label');
-            const durationValue = document.getElementById('insp-duration-value');
-            const listEl = document.getElementById('insp-timeline-list');
-
-            const hasHistory = Array.isArray(ev.history) && ev.history.length > 0;
-            // Обратная совместимость: если history отсутствует, формируем базовый шаг из основных полей точки
-            const steps = hasHistory
-                ? ev.history
-                : [{
-                    date: ev.date || '',
-                    stage: (STATUS_META[ev.normalizedType] || STATUS_META.waiting).label,
-                    note: ev.description || 'Зафиксировано в системе мониторинга.',
-                    photo: ev.photo || ''
-                }];
-
-            countBadge.textContent = steps.length;
-            listEl.innerHTML = '';
-
-            // Расчет общего срока решения по первой и последней дате в history
-            const parsedDates = steps
-                .map(s => parseFlexibleDate(s.date))
-                .filter(p => p && p.dateObj instanceof Date && !Number.isNaN(p.dateObj.getTime()))
-                .sort((a, b) => a.dateObj - b.dateObj);
-
-            const isResolved = ev.normalizedType === 'resolved';
-            durationBox.classList.toggle('in-progress', !isResolved);
-
-            if (parsedDates.length >= 2) {
-                const first = parsedDates[0];
-                const last = parsedDates[parsedDates.length - 1];
-                const diffDays = Math.max(0, Math.round((last.dateObj - first.dateObj) / (1000 * 60 * 60 * 24)));
-
-                durationLabel.textContent = isResolved ? 'Общий срок решения проблемы' : 'Длительность на контроле';
-                if (diffDays === 0) {
-                    durationValue.textContent = isResolved
-                        ? `Решено за 1 день (${first.formattedDate})`
-                        : `В работе с ${first.formattedDate}`;
-                } else {
-                    const prefix = isResolved ? 'Решалось' : 'В работе';
-                    durationValue.textContent = `${prefix} ${diffDays} дн.: с ${first.formattedDate} по ${last.formattedDate}`;
-                }
-            } else if (parsedDates.length === 1) {
-                durationLabel.textContent = 'Дата первичной фиксации';
-                durationValue.textContent = `Зафиксировано ${parsedDates[0].formattedDate}`;
-            } else {
-                durationLabel.textContent = 'Хронология объекта';
-                durationValue.textContent = 'Этапы мониторинга';
-            }
-
-            // Отрисовка вертикального таймлайна всех этапов
-            steps.forEach((step, index) => {
-                const parsed = parseFlexibleDate(step.date);
-                const displayDate = parsed ? parsed.formattedFull : (step.date || '—');
-                let dotClass = detectTimelineStageClass(step.stage);
-                if (!dotClass && index === 0) dotClass = 'stage-red';
-
-                const stepEl = document.createElement('div');
-                stepEl.className = 'timeline-step';
-
-                const hasStepPhoto = step.photo && step.photo.trim() !== '';
-                const safeStage = escapeHtml(step.stage);
-                const safeNote = escapeHtml(step.note);
-                const safeDate = escapeHtml(displayDate);
-
-                stepEl.innerHTML = `
-                    <span class="timeline-step-dot ${dotClass}"></span>
-                    <div class="timeline-step-head">
-                        <span class="timeline-step-stage">${safeStage}</span>
-                        <span class="timeline-step-date">${safeDate}</span>
-                    </div>
-                    ${safeNote ? `<div class="timeline-step-note">${safeNote}</div>` : ''}
-                `;
-
-                if (hasStepPhoto) {
-                    const thumbWrap = document.createElement('div');
-                    thumbWrap.className = 'timeline-thumb-wrap';
-                    const img = document.createElement('img');
-                    img.src = step.photo.trim();
-                    img.alt = step.stage;
-                    img.onerror = function () {
-                        thumbWrap.style.display = 'none';
-                    };
-
-                    const badge = document.createElement('span');
-                    badge.className = 'timeline-thumb-badge';
-                    badge.textContent = '🔍 Открыть фото';
-
-                    thumbWrap.appendChild(img);
-                    thumbWrap.appendChild(badge);
-                    thumbWrap.onclick = () => {
-                        openLightbox(
-                            step.photo.trim(),
-                            `${step.stage} (${displayDate}) — ${ev.title || 'г. Людиново'}`
-                        );
-                    };
-
-                    stepEl.appendChild(thumbWrap);
-                }
-
-                listEl.appendChild(stepEl);
-            });
-        }
-
         function openInspector(ev) {
             currentInspectedEvent = ev;
             const meta = STATUS_META[ev.normalizedType] || STATUS_META.waiting;
-
-            // По умолчанию открываем вкладку «Обзор», чтобы сохранить совместимость со старыми записями
-            switchInspectorTab('overview');
 
             const badge = document.getElementById('insp-badge');
             badge.className = `status-pill-lg ${meta.pillClass}`;
@@ -2607,11 +2579,14 @@
 
             document.getElementById('insp-title').textContent = ev.title || 'Без названия';
             document.getElementById('insp-address').textContent = ev.address || 'г. Людиново';
-            document.getElementById('insp-date').textContent = `${ev.dateOnly || '—'}${ev.timeOnly ? ' в ' + ev.timeOnly : ''}`;
+            document.getElementById('insp-date').textContent = ev.date || ev.dateOnly || '—';
 
             const coordsBtn = document.getElementById('insp-coords');
             if (ev.hasCoords) {
                 coordsBtn.textContent = `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}`;
+            } else if (ev.hasPolygon) {
+                const center = L.latLngBounds(ev.polygon).getCenter();
+                coordsBtn.textContent = `${center.lat.toFixed(5)}, ${center.lng.toFixed(5)} (зона)`;
             } else {
                 coordsBtn.textContent = 'Зона на карте';
             }
@@ -2619,97 +2594,169 @@
             // Обработка фотографии (если photo пустое или файл отсутствует — блок скрывается)
             const photoBox = document.getElementById('insp-photo-box');
             const photoImg = document.getElementById('insp-photo');
-            if (ev.photo && ev.photo.trim() !== '') {
-                photoImg.src = ev.photo.trim();
+            const photoUrl = String(ev.photo || '').trim();
+            if (photoUrl) {
                 photoBox.style.display = 'block';
+                photoImg.src = photoUrl;
             } else {
-                photoImg.removeAttribute('src');
                 photoBox.style.display = 'none';
+                photoImg.removeAttribute('src');
             }
 
             document.getElementById('insp-desc').textContent = ev.description || 'Описание отсутствует.';
-            document.getElementById('insp-appeal').textContent = ev.appealStatus || meta.defaultAppeal;
+            document.getElementById('insp-appeal').textContent = ev.appealStatus || ev.appeal || meta.defaultAppeal;
 
-            // Подготовка данных для вкладки «История / Хронология (Было → Стало)»
+            // Рендерим вкладку истории
             renderInspectorHistory(ev);
 
+            // По умолчанию открываем вкладку "Обзор"
+            switchInspectorTab('overview');
             document.getElementById('object-inspector').classList.add('open');
         }
 
         function closeInspector() {
             document.getElementById('object-inspector').classList.remove('open');
+            currentInspectedEvent = null;
         }
 
-        function copyCurrentCoords() {
-            if (!currentInspectedEvent || !currentInspectedEvent.hasCoords) return;
-            const str = `${currentInspectedEvent.lat.toFixed(5)}, ${currentInspectedEvent.lng.toFixed(5)}`;
-            copyText(str, `Координаты ${str} скопированы`);
-        }
+        function switchInspectorTab(tabName) {
+            const overviewTab = document.getElementById('insp-tab-overview');
+            const historyTab = document.getElementById('insp-tab-history');
+            const btnOverview = document.getElementById('tab-btn-overview');
+            const btnHistory = document.getElementById('tab-btn-history');
 
-        function openLightbox(customPhotoUrl, customCaption) {
-            const photoSrc = customPhotoUrl || (currentInspectedEvent && currentInspectedEvent.photo);
-            if (!photoSrc) return;
-
-            const captionText = customCaption || `${currentInspectedEvent.title} — ${currentInspectedEvent.address || 'г. Людиново'}`;
-            const modal = document.getElementById('lightbox-modal');
-            document.getElementById('lightbox-img').src = photoSrc;
-            document.getElementById('lightbox-caption').textContent = captionText;
-            modal.classList.add('active');
-        }
-
-        function closeLightbox(e) {
-            if (e) e.stopPropagation();
-            document.getElementById('lightbox-modal').classList.remove('active');
-        }
-
-        /* =====================================================================
-           8. ВСПОМОГАТЕЛЬНЫЕ УТИЛИТЫ (БЕЗОПАСНЫЙ ВЫВОД И TOASTS)
-           ===================================================================== */
-        function escapeHtml(str) {
-            if (typeof str !== 'string') return '';
-            return str
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        function copyText(text, successMsg) {
-            try {
-                const tempInput = document.createElement('textarea');
-                tempInput.value = text;
-                tempInput.style.position = 'fixed';
-                tempInput.style.opacity = '0';
-                document.body.appendChild(tempInput);
-                tempInput.select();
-                document.execCommand('copy');
-                document.body.removeChild(tempInput);
-                showToast(successMsg);
-            } catch (err) {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => showToast(successMsg));
-                } else {
-                    showToast(successMsg);
-                }
+            if (tabName === 'history') {
+                overviewTab.style.display = 'none';
+                historyTab.style.display = 'flex';
+                btnOverview.classList.remove('active');
+                btnHistory.classList.add('active');
+            } else {
+                overviewTab.style.display = 'flex';
+                historyTab.style.display = 'none';
+                btnOverview.classList.add('active');
+                btnHistory.classList.remove('active');
             }
         }
 
-        function showToast(message) {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            toast.className = 'toast';
-            toast.textContent = message;
-            container.appendChild(toast);
+        function renderInspectorHistory(ev) {
+            const meta = STATUS_META[ev.normalizedType] || STATUS_META.waiting;
+            const steps = (Array.isArray(ev.history) && ev.history.length > 0)
+                ? ev.history
+                : [{
+                    date: ev.date || ev.dateOnly || 'Дата не указана',
+                    stage: meta.label,
+                    note: ev.description || meta.defaultAppeal,
+                    photo: String(ev.photo || '').trim()
+                }];
 
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.25s ease';
-                setTimeout(() => toast.remove(), 260);
-            }, 2600);
+            const countPill = document.getElementById('insp-history-count');
+            if (countPill) countPill.textContent = String(steps.length);
+
+            // Расчет общего срока по первой и последней дате массива history
+            const durationBox = document.getElementById('insp-duration-box');
+            const durationLabel = document.getElementById('insp-duration-label');
+            const durationValue = document.getElementById('insp-duration-value');
+
+            const firstDate = parseEventDate(steps[0].date);
+            const lastDate = parseEventDate(steps[steps.length - 1].date);
+
+            if (ev.normalizedType === 'resolved') {
+                durationBox.classList.remove('in-progress');
+                durationLabel.textContent = 'Проблема закрыта';
+                if (firstDate && lastDate) {
+                    const diffDays = Math.max(0, Math.round((lastDate.getTime() - firstDate.getTime()) / (1000 * 60 * 60 * 24)));
+                    const daysText = diffDays === 0 ? 'в течение 1 дня' : `${diffDays} дн.`;
+                    durationValue.textContent = `Решалось ${daysText}: с ${formatRuDate(firstDate)} по ${formatRuDate(lastDate)}`;
+                } else {
+                    durationValue.textContent = `Статус: ${meta.label}`;
+                }
+            } else {
+                durationBox.classList.add('in-progress');
+                durationLabel.textContent = 'В работе / На контроле';
+                if (firstDate) {
+                    const elapsedDays = Math.max(0, Math.round((Date.now() - firstDate.getTime()) / (1000 * 60 * 60 * 24)));
+                    durationValue.textContent = `На контроле с ${formatRuDate(firstDate)} (прошло ${elapsedDays} дн.)`;
+                } else {
+                    durationValue.textContent = `Текущий этап: ${meta.label}`;
+                }
+            }
+
+            // Построение вертикального таймлайна
+            const timelineList = document.getElementById('insp-timeline-list');
+            timelineList.innerHTML = '';
+
+            steps.forEach((step, idx) => {
+                const lowerStage = String(step.stage || '').toLowerCase();
+                let dotClass = '';
+                if (lowerStage.includes('решен') || lowerStage.includes('закрыт') || lowerStage.includes('устран') || (idx === steps.length - 1 && ev.normalizedType === 'resolved')) {
+                    dotClass = 'stage-green';
+                } else if (lowerStage.includes('администрац') || lowerStage.includes('заявк') || lowerStage.includes('работ') || lowerStage.includes('передан')) {
+                    dotClass = 'stage-yellow';
+                } else if (idx === 0 || lowerStage.includes('проблем') || lowerStage.includes('фиксац') || lowerStage.includes('сигнал')) {
+                    dotClass = 'stage-red';
+                }
+
+                const stepDiv = document.createElement('div');
+                stepDiv.className = 'timeline-step';
+
+                let thumbHtml = '';
+                if (step.photo) {
+                    const safePhoto = escapeHtml(step.photo);
+                    const safeCaption = escapeHtml(`${step.stage} (${step.date})`);
+                    thumbHtml = `
+                        <div class="timeline-thumb-wrap" onclick="openLightbox('${safePhoto.replace(/'/g, "\\'")}', '${safeCaption.replace(/'/g, "\\'")}')">
+                            <img src="${safePhoto}" alt="${safeCaption}" onerror="this.parentElement.style.display='none'" />
+                            <span class="timeline-thumb-badge">🔍 Увеличить</span>
+                        </div>
+                    `;
+                }
+
+                stepDiv.innerHTML = `
+                    <span class="timeline-step-dot ${dotClass}"></span>
+                    <div class="timeline-step-head">
+                        <span class="timeline-step-stage">${escapeHtml(step.stage)}</span>
+                        <span class="timeline-step-date">${escapeHtml(step.date)}</span>
+                    </div>
+                    ${step.note ? `<div class="timeline-step-note">${escapeHtml(step.note)}</div>` : ''}
+                    ${thumbHtml}
+                `;
+
+                timelineList.appendChild(stepDiv);
+            });
         }
 
-        // Закрытие инспектора и Lightbox по клавише Esc
+        function copyCurrentCoords() {
+            if (!currentInspectedEvent) return;
+            if (currentInspectedEvent.hasCoords) {
+                const str = `${currentInspectedEvent.lat.toFixed(5)}, ${currentInspectedEvent.lng.toFixed(5)}`;
+                copyText(str, `Координаты ${str} скопированы`);
+            } else if (currentInspectedEvent.hasPolygon) {
+                const center = L.latLngBounds(currentInspectedEvent.polygon).getCenter();
+                const str = `${center.lat.toFixed(5)}, ${center.lng.toFixed(5)}`;
+                copyText(str, `Координаты центра зоны ${str} скопированы`);
+            }
+        }
+
+        function openLightbox(customPhotoUrl, customCaption) {
+            const modal = document.getElementById('lightbox-modal');
+            const img = document.getElementById('lightbox-img');
+            const caption = document.getElementById('lightbox-caption');
+
+            const src = customPhotoUrl || (currentInspectedEvent && currentInspectedEvent.photo) || '';
+            if (!src) return;
+
+            img.src = src;
+            caption.textContent = customCaption || (currentInspectedEvent ? `${currentInspectedEvent.title} — ${currentInspectedEvent.address || 'г. Людиново'}` : '');
+            modal.classList.add('active');
+        }
+
+        function closeLightbox(event) {
+            if (event) event.stopPropagation();
+            const modal = document.getElementById('lightbox-modal');
+            modal.classList.remove('active');
+            document.getElementById('lightbox-img').src = '';
+        }
+
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeLightbox();
@@ -2717,7 +2764,7 @@
             }
         });
 
-        // Запуск загрузки данных при открытии страницы
+        // Запуск загрузки внешнего data.json при открытии страницы
         loadDataFromJson();
     </script>
 </body>
