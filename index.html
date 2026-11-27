@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="referrer" content="no-referrer-when-downgrade">
-    <title>ЛЮДИНОВО • МОНИТОРИНГ </title>
+    <title>ЛЮДИНОВО • МОНИТОРИНГ — Городской OSINT-дашборд</title>
 
     <!-- Шрифты Inter и JetBrains Mono для четкой аналитической типографики -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2008,22 +2008,36 @@
         let currentInspectedEvent = null;
 
         /* =====================================================================
-           3. ТИХАЯ ФОНОВАЯ ЗАГРУЗКА ДАННЫХ ИЗ DATA.JSON (БЕЗ КЭШИРОВАНИЯ)
+           3. ПРЯМАЯ ЗАГРУЗКА ВНЕШНЕГО ФАЙЛА ./DATA.JSON (БЕЗ ДЕМО-ДАННЫХ)
            ===================================================================== */
         async function loadDataFromJson() {
             try {
-                // Запрос с параметром ?v=Date.now() исключает кэширование браузером
-                const response = await fetch(`data.json?v=${Date.now()}`, {
+                // В среде предпросмотра (blob: / about:) относительный путь ./data.json не имеет базового каталога
+                if (window.location.protocol === 'blob:' || window.location.protocol === 'about:') {
+                    appData = {
+                        meta: {},
+                        services: {},
+                        events: []
+                    };
+                    initializeDashboard();
+                    return;
+                }
+
+                // Формируем корректный URL относительно текущей страницы и добавляем параметр от кэширования
+                const dataUrl = new URL('./data.json', window.location.href);
+                dataUrl.searchParams.set('v', String(Date.now()));
+
+                const response = await fetch(dataUrl.toString(), {
                     cache: 'no-store'
                 });
 
                 if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
+                    throw new Error(`Ошибка HTTP ${response.status} при загрузке ./data.json`);
                 }
 
                 const parsed = await response.json();
                 if (!parsed || !Array.isArray(parsed.events)) {
-                    throw new Error('Некорректная структура data.json');
+                    throw new Error('Некорректная структура ./data.json: ожидается объект с массивом "events"');
                 }
 
                 appData = {
@@ -2035,102 +2049,14 @@
                 initializeDashboard();
 
             } catch (err) {
-                console.warn('Не удалось загрузить внешний data.json, активирован резервный набор:', err);
-                const fallback = buildFallbackDataset();
+                console.error('Ошибка при загрузке или разборе ./data.json:', err);
                 appData = {
-                    meta: fallback.meta || {},
-                    services: fallback.services || {},
-                    events: fallback.events.map(normalizeEvent)
+                    meta: {},
+                    services: {},
+                    events: []
                 };
                 initializeDashboard();
             }
-        }
-
-        // Резервный набор полностью повторяет структуру вашего data.json
-        function buildFallbackDataset() {
-            const formatOffsetDateTime = (daysAgo, timeStr) => {
-                const d = new Date();
-                d.setDate(d.getDate() - daysAgo);
-                return `${d.toISOString().split('T')[0]} ${timeStr}`;
-            };
-
-            return {
-                services: {
-                    water: '1 участок без воды',
-                    power: 'Штатный режим',
-                    roads: '2 объекта в работе',
-                    fuel: 'АИ-92 / 95 / ДТ в наличии'
-                },
-                events: [
-                    {
-                        id: 1,
-                        type: 'waiting',
-                        title: 'Сломана лавочка в сквере',
-                        address: 'Центральный сквер',
-                        date: formatOffsetDateTime(0, '12:30'),
-                        lat: 53.867,
-                        lng: 34.442,
-                        photo: '',
-                        description: 'Вырваны две доски, торчат гвозди. Сигнал принят от жителей, готовится обращение.'
-                    },
-                    {
-                        id: 2,
-                        type: 'admin',
-                        title: 'Не горит уличный фонарь',
-                        address: 'ул. Ленина, д. 15',
-                        date: formatOffsetDateTime(2, '18:15'),
-                        lat: 53.863,
-                        lng: 34.449,
-                        photo: '',
-                        description: 'Темный пешеходный переход. Официальная заявка направлена через портал «Решаем вместе».',
-                        history: [
-                            {
-                                date: formatOffsetDateTime(4, '19:40'),
-                                stage: 'Фиксация проблемы (Было)',
-                                note: 'Получено сообщение от жителей о неработающем светильнике у пешеходного перехода.',
-                                photo: ''
-                            },
-                            {
-                                date: formatOffsetDateTime(2, '18:15'),
-                                stage: 'Передано в администрацию',
-                                note: 'Сформировано и направлено официальное обращение через платформу «Решаем вместе».',
-                                photo: ''
-                            }
-                        ]
-                    },
-                    {
-                        id: 3,
-                        type: 'resolved',
-                        title: 'Убрана стихийная свалка веток',
-                        address: 'ул. Маяковского',
-                        date: formatOffsetDateTime(7, '14:00'),
-                        lat: 53.871,
-                        lng: 34.439,
-                        photo: '',
-                        description: 'Коммунальные службы вывезли ветки после обращения. Проблема закрыта.',
-                        history: [
-                            {
-                                date: formatOffsetDateTime(15, '10:20'),
-                                stage: 'Жалоба зафиксирована (Было)',
-                                note: 'Навал спиленных веток перекрывал часть пешеходной дорожки.',
-                                photo: ''
-                            },
-                            {
-                                date: formatOffsetDateTime(12, '14:05'),
-                                stage: 'Обращение в администрацию',
-                                note: 'Заявка зарегистрирована и передана в отдел городского хозяйства.',
-                                photo: ''
-                            },
-                            {
-                                date: formatOffsetDateTime(7, '14:00'),
-                                stage: 'Проблема решена (Стало)',
-                                note: 'Коммунальная служба полностью вывезла ветки и расчистила участок.',
-                                photo: ''
-                            }
-                        ]
-                    }
-                ]
-            };
         }
 
         /* =====================================================================
