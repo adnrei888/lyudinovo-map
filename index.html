@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="referrer" content="no-referrer-when-downgrade">
-    <title>ЛЮДИНОВО • МОНИТОРИНГ — Городской Мониторинг</title>
+    <title>ЛЮДИНОВО • МОНИТОРИНГ — Городской OSINT-дашборд</title>
 
     <!-- Шрифты Inter и JetBrains Mono для четкой аналитической типографики -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1358,17 +1358,17 @@
                         <span class="filter-left"><span class="dot dot-all"></span>Все активные</span>
                         <span class="counter-badge" id="cnt-all">0</span>
                     </button>
-                    <button class="filter-item" data-filter="red" onclick="setFilter('red', this)">
+                    <button class="filter-item" data-filter="waiting" onclick="setFilter('waiting', this)">
                         <span class="filter-left"><span class="dot dot-red"></span>Ожидают реакции</span>
-                        <span class="counter-badge" id="cnt-red">0</span>
+                        <span class="counter-badge" id="cnt-waiting">0</span>
                     </button>
-                    <button class="filter-item" data-filter="yellow" onclick="setFilter('yellow', this)">
+                    <button class="filter-item" data-filter="admin" onclick="setFilter('admin', this)">
                         <span class="filter-left"><span class="dot dot-yellow"></span>В администрации</span>
-                        <span class="counter-badge" id="cnt-yellow">0</span>
+                        <span class="counter-badge" id="cnt-admin">0</span>
                     </button>
-                    <button class="filter-item" data-filter="green" onclick="setFilter('green', this)">
+                    <button class="filter-item" data-filter="resolved" onclick="setFilter('resolved', this)">
                         <span class="filter-left"><span class="dot dot-green"></span>Решено (&lt;3 дн.)</span>
-                        <span class="counter-badge" id="cnt-green">0</span>
+                        <span class="counter-badge" id="cnt-resolved">0</span>
                     </button>
                     <button class="filter-item" data-filter="outage" onclick="setFilter('outage', this)">
                         <span class="filter-left"><span class="dot dot-outage"></span>Отключения ЖКХ</span>
@@ -1677,46 +1677,93 @@
            2. ГЛОБАЛЬНОЕ СОСТОЯНИЕ ПРИЛОЖЕНИЯ И КОНФИГУРАЦИЯ СТАТУСОВ
            ===================================================================== */
         const STATUS_META = {
-            red: {
+            waiting: {
                 label: 'Ожидает реакции',
                 pillClass: 'pill-red',
                 markerClass: 'marker-red',
                 cardClass: 'card-red',
-                polyColor: '#f43f5e'
+                polyColor: '#f43f5e',
+                defaultAppeal: 'Сигнал зафиксирован от жителей, готовится обращение'
             },
-            yellow: {
+            admin: {
                 label: 'В администрации',
                 pillClass: 'pill-yellow',
                 markerClass: 'marker-yellow',
                 cardClass: 'card-yellow',
-                polyColor: '#f59e0b'
+                polyColor: '#f59e0b',
+                defaultAppeal: 'Официальное обращение направлено в администрацию / «Решаем вместе»'
             },
-            green: {
+            resolved: {
                 label: 'Решено',
                 pillClass: 'pill-green',
                 markerClass: 'marker-green',
                 cardClass: 'card-green',
-                polyColor: '#10b981'
+                polyColor: '#10b981',
+                defaultAppeal: 'Проблема устранена и закрыта'
             },
             outage: {
                 label: 'Отключение ЖКХ',
                 pillClass: 'pill-outage',
                 markerClass: 'marker-outage',
                 cardClass: 'card-outage',
-                polyColor: '#0ea5e9'
+                polyColor: '#0ea5e9',
+                defaultAppeal: 'На контроле диспетчерской службы города'
             },
             gas: {
                 label: 'АЗС и топливо',
                 pillClass: 'pill-gas',
                 markerClass: 'marker-gas',
                 cardClass: 'card-gas',
-                polyColor: '#818cf8'
+                polyColor: '#818cf8',
+                defaultAppeal: 'Мониторинг наличия топлива на АЗС'
             }
         };
 
+        // Приведение каждого события из data.json к единому внутреннему формату
+        function normalizeEvent(ev) {
+            const typeAliasMap = {
+                waiting: 'waiting',
+                red: 'waiting',
+                admin: 'admin',
+                yellow: 'admin',
+                resolved: 'resolved',
+                green: 'resolved',
+                outage: 'outage',
+                gas: 'gas'
+            };
+
+            const rawType = String(ev.type || ev.status || 'waiting').trim().toLowerCase();
+            const normalizedType = typeAliasMap[rawType] || 'waiting';
+
+            // Извлечение числовых координат из полей lat / lng (или массива coords)
+            const lat = ev.lat !== undefined && ev.lat !== null
+                ? parseFloat(ev.lat)
+                : (Array.isArray(ev.coords) ? parseFloat(ev.coords[0]) : NaN);
+            const lng = ev.lng !== undefined && ev.lng !== null
+                ? parseFloat(ev.lng)
+                : (Array.isArray(ev.coords) ? parseFloat(ev.coords[1]) : NaN);
+            const hasCoords = !Number.isNaN(lat) && !Number.isNaN(lng);
+
+            // Разбор строки даты формата "YYYY-MM-DD HH:MM" или "YYYY-MM-DD"
+            const rawDate = String(ev.date || '').trim();
+            const dateParts = rawDate.split(/\s+/);
+            const dateOnly = dateParts[0] || '';
+            const timeOnly = dateParts[1] || ev.time || '';
+
+            return {
+                ...ev,
+                normalizedType,
+                lat,
+                lng,
+                hasCoords,
+                dateOnly,
+                timeOnly
+            };
+        }
+
         let appData = {
             meta: {},
-            services: [],
+            services: {},
             events: []
         };
 
@@ -1748,14 +1795,24 @@
                     throw new Error('Некорректная структура data.json');
                 }
 
-                appData = parsed;
+                appData = {
+                    meta: parsed.meta || {},
+                    services: parsed.services || {},
+                    events: parsed.events.map(normalizeEvent)
+                };
+
                 statusEl.innerHTML = `<span style="color: var(--status-green);">●</span> <span>data.json синхронизирован</span>`;
                 initializeDashboard();
 
             } catch (err) {
                 console.warn('Не удалось загрузить внешний data.json, активирован резервный демонстрационный набор:', err);
                 statusEl.innerHTML = `<span style="color: var(--status-yellow);">●</span> <span>Демо-данные (ожидание data.json)</span>`;
-                appData = buildFallbackDataset();
+                const fallback = buildFallbackDataset();
+                appData = {
+                    meta: fallback.meta || {},
+                    services: fallback.services || {},
+                    events: fallback.events.map(normalizeEvent)
+                };
                 initializeDashboard();
             }
         }
@@ -1765,163 +1822,71 @@
             loadDataFromJson();
         }
 
-        // Резервный набор используется ТОЛЬКО если файл data.json еще не размещен рядом с index.html
+        // Резервный набор полностью повторяет структуру вашего data.json
         function buildFallbackDataset() {
-            const formatOffsetDate = (daysAgo) => {
+            const formatOffsetDateTime = (daysAgo, timeStr) => {
                 const d = new Date();
                 d.setDate(d.getDate() - daysAgo);
-                return d.toISOString().split('T')[0];
+                return `${d.toISOString().split('T')[0]} ${timeStr}`;
             };
 
             return {
-                meta: {
-                    city: 'Людиново',
-                    vkGroupUrl: 'https://vk.com',
-                    updatedAt: `${formatOffsetDate(0)} 14:30`
+                services: {
+                    water: '1 участок без воды',
+                    power: 'Штатный режим',
+                    roads: '2 объекта в работе',
+                    fuel: 'АИ-92 / 95 / ДТ в наличии'
                 },
-                services: [
-                    {
-                        id: 'water',
-                        name: 'Водоканал Людиново',
-                        statusText: '1 участок без ХВС',
-                        state: 'danger',
-                        filterCategory: 'outage',
-                        icon: '💧'
-                    },
-                    {
-                        id: 'power',
-                        name: 'Электросети (РЭС)',
-                        statusText: 'Штатный режим',
-                        state: 'ok',
-                        filterCategory: 'outage',
-                        icon: '⚡'
-                    },
-                    {
-                        id: 'roads',
-                        name: 'Благоустройство и дороги',
-                        statusText: '2 объекта в работе',
-                        state: 'warn',
-                        filterCategory: 'yellow',
-                        icon: '🚧'
-                    },
-                    {
-                        id: 'fuel',
-                        name: 'Топливо на АЗС',
-                        statusText: 'АИ-92 / 95 / ДТ в наличии',
-                        state: 'ok',
-                        filterCategory: 'gas',
-                        icon: '⛽'
-                    }
-                ],
                 events: [
                     {
-                        id: 'evt-1',
-                        status: 'red',
-                        title: 'Повреждена лавочка и урна в сквере',
-                        address: 'г. Людиново, сквер у площади Победы',
-                        district: 'Центр',
-                        coords: [53.8648, 34.4455],
-                        date: formatOffsetDate(0),
-                        time: '11:20',
-                        description: 'Вырваны две деревянные рейки спинки, торчат крепежные болты. Сигнал зафиксирован от жителей.',
-                        appealStatus: 'Ожидает формирования обращения в администрацию',
-                        photo: ''
+                        id: 1,
+                        type: 'waiting',
+                        title: 'Сломана лавочка в сквере',
+                        address: 'Центральный сквер',
+                        date: formatOffsetDateTime(0, '12:30'),
+                        lat: 53.867,
+                        lng: 34.442,
+                        photo: '',
+                        description: 'Вырваны две доски, торчат гвозди. Сигнал принят от жителей, готовится обращение.'
                     },
                     {
-                        id: 'evt-2',
-                        status: 'yellow',
-                        title: 'Не работает уличное освещение у перехода',
-                        address: 'г. Людиново, ул. Фокина, д. 24',
-                        district: 'Центр',
-                        coords: [53.8685, 34.4510],
-                        date: formatOffsetDate(2),
-                        time: '19:45',
-                        description: 'Два фонаря над пешеходным переходом отключены более трех суток.',
-                        appealStatus: 'Официальное обращение направлено в администрацию города',
-                        photo: ''
+                        id: 2,
+                        type: 'admin',
+                        title: 'Не горит уличный фонарь',
+                        address: 'ул. Ленина, д. 15',
+                        date: formatOffsetDateTime(2, '18:15'),
+                        lat: 53.863,
+                        lng: 34.449,
+                        photo: '',
+                        description: 'Темный пешеходный переход. Официальная заявка направлена через портал «Решаем вместе».'
                     },
                     {
-                        id: 'evt-3',
-                        status: 'green',
-                        title: 'Ликвидирована свалка спиленных веток',
-                        address: 'г. Людиново, ул. Маяковского, д. 14',
-                        district: 'Центр',
-                        coords: [53.8620, 34.4390],
-                        date: formatOffsetDate(1),
-                        time: '16:10',
-                        description: 'Коммунальная служба вывезла крупногабаритный порубочный мусор после публикации на карте.',
-                        appealStatus: 'Проблема решена. Метка автоматически уйдет в архив через 2 дня.',
-                        photo: ''
-                    },
-                    {
-                        id: 'evt-4',
-                        status: 'outage',
-                        title: 'Отключение холодного водоснабжения (ремонт)',
-                        address: 'г. Людиново, квартал ул. Ленина — ул. Крупской',
-                        district: 'Центр',
-                        coords: [53.8682, 34.4442],
-                        polygon: [
-                            [53.8670, 34.4410],
-                            [53.8695, 34.4410],
-                            [53.8695, 34.4475],
-                            [53.8670, 34.4475]
-                        ],
-                        date: formatOffsetDate(0),
-                        time: '09:00',
-                        description: 'Плановая замена задвижки магистрального водопровода. Ориентировочное время восстановления — 18:00.',
-                        appealStatus: 'На контроле диспетчерской службы Водоканала',
-                        photo: ''
-                    },
-                    {
-                        id: 'evt-5',
-                        status: 'red',
-                        title: 'Глубокая выбоина на внутридворовом проезде',
-                        address: 'г. Людиново, мкр. Сукремль, ул. Герцена',
-                        district: 'Сукремль',
-                        coords: [53.8445, 34.4420],
-                        date: formatOffsetDate(1),
-                        time: '14:05',
-                        description: 'Разрушение асфальтового покрытия после дождей, затруднен проезд легкового транспорта.',
-                        appealStatus: 'Принято к проверке и подготовке заявки',
-                        photo: ''
-                    },
-                    {
-                        id: 'evt-6',
-                        status: 'gas',
-                        title: 'АЗС: Топливо в штатном наличии',
-                        address: 'г. Людиново, ул. Щербакова',
-                        district: 'ул. Фокина',
-                        coords: [53.8605, 34.4550],
-                        date: formatOffsetDate(0),
-                        time: '10:00',
-                        description: 'АИ-92, АИ-95 и дизельное топливо в наличии, отпуск без очередей.',
-                        appealStatus: 'Мониторинг АЗС города',
-                        photo: ''
-                    },
-                    {
-                        id: 'evt-archive-1',
-                        status: 'green',
-                        title: 'Закрыт открытый смотровой колодец у поликлиники',
-                        address: 'г. Людиново, ул. Энгельса, д. 8',
-                        district: 'Центр',
-                        coords: [53.8662, 34.4488],
-                        date: formatOffsetDate(14),
-                        time: '15:30',
-                        description: 'Установлена новая чугунная крышка люка по обращению жителей.',
-                        appealStatus: 'Выполнено коммунальными службами (в архиве)',
-                        photo: ''
+                        id: 3,
+                        type: 'resolved',
+                        title: 'Убрана стихийная свалка веток',
+                        address: 'ул. Маяковского',
+                        date: formatOffsetDateTime(7, '14:00'),
+                        lat: 53.871,
+                        lng: 34.439,
+                        photo: '',
+                        description: 'Коммунальные службы вывезли ветки после обращения. Проблема закрыта.'
                     }
                 ]
             };
         }
 
         /* =====================================================================
-           4. ЛОГИКА РАЗДЕЛЕНИЯ НА АКТИВНЫЕ И АРХИВНЫЕ (>3 ДНЕЙ ДЛЯ ЗЕЛЕНЫХ)
+           4. ЛОГИКА РАЗДЕЛЕНИЯ НА АКТИВНЫЕ И АРХИВНЫЕ (>3 ДНЕЙ ДЛЯ РЕШЕННЫХ)
            ===================================================================== */
         function isEventArchived(ev) {
-            if (ev.status !== 'green') return false;
-            if (!ev.date) return false;
-            const eventDate = new Date(ev.date + 'T00:00:00');
+            const item = ev.normalizedType ? ev : normalizeEvent(ev);
+            if (item.normalizedType !== 'resolved') return false;
+            if (!item.dateOnly || item.dateOnly.length < 10) return false;
+
+            const [yr, mo, dy] = item.dateOnly.split('-').map(Number);
+            if (!yr || !mo || !dy) return false;
+
+            const eventDate = new Date(yr, mo - 1, dy);
             const now = new Date();
             const todayZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
             const diffDays = (todayZero - eventDate) / (1000 * 60 * 60 * 24);
@@ -1929,15 +1894,22 @@
         }
 
         function initializeDashboard() {
-            // Привязка ссылок ВК и времени обновления из meta
-            if (appData.meta) {
-                if (appData.meta.vkGroupUrl) {
-                    document.getElementById('header-vk-link').href = appData.meta.vkGroupUrl;
-                    document.getElementById('banner-vk-link').href = appData.meta.vkGroupUrl;
-                }
-                if (appData.meta.updatedAt) {
-                    document.getElementById('footer-updated').textContent = `Актуальность базы: ${appData.meta.updatedAt}`;
-                }
+            if (appData.meta && appData.meta.vkGroupUrl) {
+                document.getElementById('header-vk-link').href = appData.meta.vkGroupUrl;
+                document.getElementById('banner-vk-link').href = appData.meta.vkGroupUrl;
+            }
+
+            // Отображаем время последнего обновления из meta или по самой свежей записи
+            const footerUpdated = document.getElementById('footer-updated');
+            if (appData.meta && appData.meta.updatedAt) {
+                footerUpdated.textContent = `Актуальность базы: ${appData.meta.updatedAt}`;
+            } else if (appData.events.length > 0) {
+                const latest = [...appData.events]
+                    .map(e => e.date)
+                    .filter(Boolean)
+                    .sort()
+                    .pop();
+                footerUpdated.textContent = `Последний сигнал: ${latest || '—'}`;
             }
 
             populateYearSelect();
@@ -1951,8 +1923,8 @@
             const yearSelect = document.getElementById('filter-year');
             const years = new Set();
             appData.events.forEach(ev => {
-                if (ev.date && ev.date.length >= 4) {
-                    years.add(ev.date.slice(0, 4));
+                if (ev.dateOnly && ev.dateOnly.length >= 4) {
+                    years.add(ev.dateOnly.slice(0, 4));
                 }
             });
 
@@ -1966,79 +1938,98 @@
             });
         }
 
-        // Динамический пересчет всех счетчиков и индекса отработки
+        // Динамический пересчет всех счетчиков в левой панели и индекса отработки
         function updateCountersAndStats() {
             let cntAllActive = 0;
-            let cntRed = 0;
-            let cntYellow = 0;
-            let cntGreenFresh = 0;
+            let cntWaiting = 0;
+            let cntAdmin = 0;
+            let cntResolvedFresh = 0;
             let cntOutage = 0;
             let cntGas = 0;
             let cntArchived = 0;
-            let totalGreenAllTime = 0;
+            let totalResolvedAllTime = 0;
 
             appData.events.forEach(ev => {
+                const type = ev.normalizedType;
                 const archived = isEventArchived(ev);
-                if (ev.status === 'green') {
-                    totalGreenAllTime++;
+
+                if (type === 'resolved') {
+                    totalResolvedAllTime++;
                 }
 
                 if (archived) {
                     cntArchived++;
                 } else {
                     cntAllActive++;
-                    if (ev.status === 'red') cntRed++;
-                    if (ev.status === 'yellow') cntYellow++;
-                    if (ev.status === 'green') cntGreenFresh++;
-                    if (ev.status === 'outage') cntOutage++;
-                    if (ev.status === 'gas') cntGas++;
+                    if (type === 'waiting') cntWaiting++;
+                    if (type === 'admin') cntAdmin++;
+                    if (type === 'resolved') cntResolvedFresh++;
+                    if (type === 'outage') cntOutage++;
+                    if (type === 'gas') cntGas++;
                 }
             });
 
             document.getElementById('total-active-label').textContent = cntAllActive;
             document.getElementById('cnt-all').textContent = cntAllActive;
-            document.getElementById('cnt-red').textContent = cntRed;
-            document.getElementById('cnt-yellow').textContent = cntYellow;
-            document.getElementById('cnt-green').textContent = cntGreenFresh;
+            document.getElementById('cnt-waiting').textContent = cntWaiting;
+            document.getElementById('cnt-admin').textContent = cntAdmin;
+            document.getElementById('cnt-resolved').textContent = cntResolvedFresh;
             document.getElementById('cnt-outage').textContent = cntOutage;
             document.getElementById('cnt-gas').textContent = cntGas;
             document.getElementById('cnt-archive').textContent = cntArchived;
             document.getElementById('badge-archive').textContent = cntArchived;
 
-            // Расчет процента решенных городских проблем (исключая справочные метки АЗС и плановые ЖКХ)
-            const totalCivicIssues = cntRed + cntYellow + totalGreenAllTime;
-            const percent = totalCivicIssues > 0 ? Math.round((totalGreenAllTime / totalCivicIssues) * 100) : 0;
+            // Расчет процента решенных обращений
+            const totalCivicIssues = cntWaiting + cntAdmin + totalResolvedAllTime;
+            const percent = totalCivicIssues > 0 ? Math.round((totalResolvedAllTime / totalCivicIssues) * 100) : 0;
 
             document.getElementById('stat-percent').textContent = `${percent}%`;
             document.getElementById('stat-bar').style.width = `${percent}%`;
-            document.getElementById('stat-solved-text').textContent = `Решено: ${totalGreenAllTime}`;
+            document.getElementById('stat-solved-text').textContent = `Решено: ${totalResolvedAllTime}`;
             document.getElementById('stat-total-text').textContent = `Обращений: ${totalCivicIssues}`;
         }
 
-        // Отрисовка кликабельных информеров городских служб справа
+        // Отрисовка информеров городских служб справа из объекта services в data.json
         function renderServicesPanel() {
             const container = document.getElementById('services-list');
             container.innerHTML = '';
 
-            const services = Array.isArray(appData.services) ? appData.services : [];
-            services.forEach(srv => {
-                const stateClass = srv.state === 'danger' ? 'state-danger' : (srv.state === 'warn' ? 'state-warn' : 'state-ok');
+            const srvObj = (appData.services && typeof appData.services === 'object' && !Array.isArray(appData.services))
+                ? appData.services
+                : {};
+
+            const servicesConfig = [
+                { key: 'water', name: 'Водоканал Людиново', icon: '💧', filterCategory: 'outage' },
+                { key: 'power', name: 'Электросети (РЭС)', icon: '⚡', filterCategory: 'outage' },
+                { key: 'roads', name: 'Благоустройство и дороги', icon: '🚧', filterCategory: 'admin' },
+                { key: 'fuel', name: 'Топливо на АЗС', icon: '⛽', filterCategory: 'gas' }
+            ];
+
+            servicesConfig.forEach(cfg => {
+                const statusText = srvObj[cfg.key] ? String(srvObj[cfg.key]) : 'Нет данных';
+                const lower = statusText.toLowerCase();
+
+                let stateClass = 'state-warn';
+                if (lower.includes('штатн') || lower.includes('в наличии') || lower.includes('норм')) {
+                    stateClass = 'state-ok';
+                } else if (lower.includes('без воды') || lower.includes('без света') || lower.includes('авар') || lower.includes('отключ')) {
+                    stateClass = 'state-danger';
+                }
+
                 const card = document.createElement('div');
                 card.className = 'service-card';
                 card.innerHTML = `
                     <div>
-                        <div class="service-name">${escapeHtml(srv.name)}</div>
-                        <div class="service-status ${stateClass}">${escapeHtml(srv.statusText)}</div>
+                        <div class="service-name">${escapeHtml(cfg.name)}</div>
+                        <div class="service-status ${stateClass}">${escapeHtml(statusText)}</div>
                     </div>
-                    <div class="service-icon">${srv.icon || '📡'}</div>
+                    <div class="service-icon">${cfg.icon}</div>
                 `;
                 card.onclick = () => {
-                    if (srv.filterCategory) {
-                        const targetBtn = document.querySelector(`.filter-item[data-filter="${srv.filterCategory}"]`);
-                        if (targetBtn) {
-                            setFilter(srv.filterCategory, targetBtn);
-                            showToast(`Фильтр: ${srv.name}`);
-                        }
+                    const targetBtn = document.querySelector(`.filter-item[data-filter="${cfg.filterCategory}"]`);
+                    if (targetBtn) {
+                        setFilter(cfg.filterCategory, targetBtn);
+                        showToast(`Фильтр: ${cfg.name}`);
                     }
                 };
                 container.appendChild(card);
@@ -2057,16 +2048,16 @@
                     if (!archived) return false;
                 } else {
                     if (archived) return false;
-                    if (currentStatusFilter !== 'all' && ev.status !== currentStatusFilter) {
+                    if (currentStatusFilter !== 'all' && ev.normalizedType !== currentStatusFilter) {
                         return false;
                     }
                 }
 
-                // Фильтрация по датам (Год / Месяц / Точная дата)
+                // Фильтрация по датам (Год / Месяц / Точная дата YYYY-MM-DD)
                 if (selectedExactDate) {
-                    if (ev.date !== selectedExactDate) return false;
-                } else if (ev.date) {
-                    const [yr, mo] = ev.date.split('-');
+                    if (ev.dateOnly !== selectedExactDate) return false;
+                } else if (ev.dateOnly) {
+                    const [yr, mo] = ev.dateOnly.split('-');
                     if (selectedYear !== 'all' && yr !== selectedYear) return false;
                     if (selectedMonth !== 'all' && mo !== selectedMonth) return false;
                 }
@@ -2075,8 +2066,8 @@
             });
         }
 
-        function createOsintIcon(status) {
-            const meta = STATUS_META[status] || STATUS_META.red;
+        function createOsintIcon(typeKey) {
+            const meta = STATUS_META[typeKey] || STATUS_META.waiting;
             return L.divIcon({
                 className: '',
                 html: `<div class="osint-marker ${meta.markerClass}"></div>`,
@@ -2101,9 +2092,9 @@
             } else {
                 const filterNames = {
                     all: '📡 Активные события в Людиново',
-                    red: '🔴 Проблемы, ожидающие реакции',
-                    yellow: '🟡 Обращения в администрации города',
-                    green: '🟢 Недавно решенные проблемы (<3 дней)',
+                    waiting: '🔴 Проблемы, ожидающие реакции',
+                    admin: '🟡 Обращения в администрации города',
+                    resolved: '🟢 Недавно решенные проблемы (<3 дней)',
                     outage: '💧⚡ Отключения ЖКХ и благоустройство',
                     gas: '⛽ Мониторинг топлива на АЗС'
                 };
@@ -2120,10 +2111,10 @@
             }
 
             filtered.forEach(ev => {
-                const meta = STATUS_META[ev.status] || STATUS_META.red;
+                const meta = STATUS_META[ev.normalizedType] || STATUS_META.waiting;
                 let primaryLayer = null;
 
-                // Если задан полигон (зона отключения воды/света или ремонта дороги)
+                // Если задан полигон (зона отключения воды/света или ремонта)
                 if (Array.isArray(ev.polygon) && ev.polygon.length >= 3) {
                     const poly = L.polygon(ev.polygon, {
                         color: meta.polyColor,
@@ -2137,9 +2128,9 @@
                     primaryLayer = poly;
                 }
 
-                // Точечный маркер события
-                if (Array.isArray(ev.coords) && ev.coords.length === 2) {
-                    const marker = L.marker(ev.coords, { icon: createOsintIcon(ev.status) }).addTo(map);
+                // Точечный маркер события по полям lat и lng
+                if (ev.hasCoords) {
+                    const marker = L.marker([ev.lat, ev.lng], { icon: createOsintIcon(ev.normalizedType) }).addTo(map);
                     marker.bindPopup(`
                         <div style="min-width: 180px;">
                             <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: ${meta.polyColor}; margin-bottom: 3px;">
@@ -2162,20 +2153,20 @@
                     <div>
                         <div class="event-card-top">
                             <span>${meta.label}</span>
-                            <span>${escapeHtml(ev.date || '')} ${ev.time ? '• ' + escapeHtml(ev.time) : ''}</span>
+                            <span>${escapeHtml(ev.dateOnly)} ${ev.timeOnly ? '• ' + escapeHtml(ev.timeOnly) : ''}</span>
                         </div>
                         <div class="event-card-title" style="margin-top: 6px;">${escapeHtml(ev.title)}</div>
                         <div class="event-card-address" style="margin-top: 4px;">📍 ${escapeHtml(ev.address || 'г. Людиново')}</div>
                     </div>
                     <div class="event-card-footer">
-                        <span>${ev.photo ? '📷 Есть фотофиксация' : '📄 Карточка объекта'}</span>
+                        <span>${ev.photo && ev.photo.trim() !== '' ? '📷 Есть фотофиксация' : '📄 Карточка объекта'}</span>
                         <span>На карту →</span>
                     </div>
                 `;
 
                 card.onclick = () => {
-                    if (Array.isArray(ev.coords) && ev.coords.length === 2) {
-                        map.flyTo(ev.coords, 16, { duration: 0.8 });
+                    if (ev.hasCoords) {
+                        map.flyTo([ev.lat, ev.lng], 16, { duration: 0.8 });
                     }
                     if (primaryLayer && primaryLayer.openPopup) {
                         primaryLayer.openPopup();
@@ -2249,7 +2240,7 @@
            ===================================================================== */
         function openInspector(ev) {
             currentInspectedEvent = ev;
-            const meta = STATUS_META[ev.status] || STATUS_META.red;
+            const meta = STATUS_META[ev.normalizedType] || STATUS_META.waiting;
 
             const badge = document.getElementById('insp-badge');
             badge.className = `status-pill-lg ${meta.pillClass}`;
@@ -2257,16 +2248,16 @@
 
             document.getElementById('insp-title').textContent = ev.title || 'Без названия';
             document.getElementById('insp-address').textContent = ev.address || 'г. Людиново';
-            document.getElementById('insp-date').textContent = `${ev.date || '—'}${ev.time ? ' в ' + ev.time : ''}`;
+            document.getElementById('insp-date').textContent = `${ev.dateOnly || '—'}${ev.timeOnly ? ' в ' + ev.timeOnly : ''}`;
 
             const coordsBtn = document.getElementById('insp-coords');
-            if (Array.isArray(ev.coords) && ev.coords.length === 2) {
-                coordsBtn.textContent = `${ev.coords[0].toFixed(5)}, ${ev.coords[1].toFixed(5)}`;
+            if (ev.hasCoords) {
+                coordsBtn.textContent = `${ev.lat.toFixed(5)}, ${ev.lng.toFixed(5)}`;
             } else {
                 coordsBtn.textContent = 'Зона на карте';
             }
 
-            // Обработка фотографии (если фото отсутствует — блок аккуратно скрывается)
+            // Обработка фотографии (если photo пустое или файл отсутствует — блок скрывается)
             const photoBox = document.getElementById('insp-photo-box');
             const photoImg = document.getElementById('insp-photo');
             if (ev.photo && ev.photo.trim() !== '') {
@@ -2278,13 +2269,9 @@
             }
 
             document.getElementById('insp-desc').textContent = ev.description || 'Описание отсутствует.';
-            document.getElementById('insp-appeal').textContent = ev.appealStatus || 'Информация уточняется';
+            document.getElementById('insp-appeal').textContent = ev.appealStatus || meta.defaultAppeal;
 
             document.getElementById('object-inspector').classList.add('open');
-        }
-
-        function hideInspectorPhoto() {
-            document.getElementById('insp-photo-box').style.display = 'none';
         }
 
         function closeInspector() {
@@ -2292,8 +2279,8 @@
         }
 
         function copyCurrentCoords() {
-            if (!currentInspectedEvent || !Array.isArray(currentInspectedEvent.coords)) return;
-            const str = `${currentInspectedEvent.coords[0].toFixed(5)}, ${currentInspectedEvent.coords[1].toFixed(5)}`;
+            if (!currentInspectedEvent || !currentInspectedEvent.hasCoords) return;
+            const str = `${currentInspectedEvent.lat.toFixed(5)}, ${currentInspectedEvent.lng.toFixed(5)}`;
             copyText(str, `Координаты ${str} скопированы`);
         }
 
