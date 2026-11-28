@@ -843,18 +843,6 @@
             margin-top: 2px;
         }
 
-        .timeline-list::before {
-            content: '';
-            position: absolute;
-            top: 6px;
-            bottom: 6px;
-            left: 6px;
-            width: 2px;
-            background: linear-gradient(180deg, var(--status-waiting) 0%, var(--status-admin) 50%, var(--status-resolved) 100%);
-            opacity: 0.45;
-            border-radius: 2px;
-        }
-
         .timeline-step {
             position: relative;
             background: rgba(255, 255, 255, 0.03);
@@ -866,6 +854,20 @@
             gap: 6px;
         }
 
+        /* Вертикальная линия этапа в цвет поля status */
+        .timeline-step:not(:last-child)::before {
+            content: '';
+            position: absolute;
+            left: -14px;
+            top: 18px;
+            bottom: -32px;
+            width: 2px;
+            background: var(--step-color, #ef4444);
+            opacity: 0.55;
+            border-radius: 2px;
+        }
+
+        /* Кружок этапа в цвет поля status */
         .timeline-step-dot {
             position: absolute;
             left: -19px;
@@ -874,33 +876,8 @@
             height: 12px;
             border-radius: 50%;
             border: 2px solid #0b111e;
-            background: var(--accent-cyan);
-            box-shadow: 0 0 8px var(--accent-cyan);
-        }
-
-        .timeline-step-dot.stage-waiting {
-            background: var(--status-waiting);
-            box-shadow: 0 0 8px var(--status-waiting);
-        }
-
-        .timeline-step-dot.stage-admin {
-            background: var(--status-admin);
-            box-shadow: 0 0 8px var(--status-admin);
-        }
-
-        .timeline-step-dot.stage-resolved {
-            background: var(--status-resolved);
-            box-shadow: 0 0 8px var(--status-resolved);
-        }
-
-        .timeline-step-dot.stage-maintenance {
-            background: var(--status-maintenance);
-            box-shadow: 0 0 8px var(--status-maintenance);
-        }
-
-        .timeline-step-dot.stage-fuel {
-            background: var(--status-fuel);
-            box-shadow: 0 0 8px var(--status-fuel);
+            background: var(--step-color, #ef4444);
+            box-shadow: 0 0 8px var(--step-color, #ef4444);
         }
 
         .timeline-step-head {
@@ -1929,6 +1906,14 @@
 
         const VALID_EVENT_TYPES = new Set(['waiting', 'admin', 'resolved', 'maintenance', 'fuel']);
 
+        // Цвета этапов истории строго по полю status в массиве history
+        const HISTORY_STATUS_COLORS = {
+            waiting: '#ef4444',
+            admin: '#f59e0b',
+            resolved: '#10b981',
+            maintenance: '#0ea5e9'
+        };
+
         // Приведение каждого события из data.json к единому внутреннему формату
         function normalizeEvent(ev) {
             const rawType = String(ev.type || 'waiting').trim().toLowerCase();
@@ -1965,7 +1950,8 @@
                         date: String(step.date || '').trim(),
                         stage: String(step.stage || 'Этап мониторинга').trim(),
                         note: String(step.note || '').trim(),
-                        photo: String(step.photo || '').trim()
+                        photo: String(step.photo || '').trim(),
+                        status: String(step.status || '').trim().toLowerCase()
                     }))
                 : [];
 
@@ -2622,7 +2608,8 @@
                     date: ev.date || ev.dateOnly || 'Дата не указана',
                     stage: meta.label,
                     note: ev.description || meta.defaultAppeal,
-                    photo: String(ev.photo || '').trim()
+                    photo: String(ev.photo || '').trim(),
+                    status: HISTORY_STATUS_COLORS[ev.normalizedType] ? ev.normalizedType : ''
                 }];
 
             const countPill = document.getElementById('insp-history-count');
@@ -2657,27 +2644,18 @@
                 }
             }
 
-            // Построение вертикального таймлайна
+            // Построение вертикального таймлайна строго по полю status каждого этапа
             const timelineList = document.getElementById('insp-timeline-list');
             timelineList.innerHTML = '';
 
             steps.forEach((step, idx) => {
-                const lowerStage = String(step.stage || '').toLowerCase();
-                let dotClass = `stage-${ev.normalizedType}`;
-                if (lowerStage.includes('решен') || lowerStage.includes('закрыт') || lowerStage.includes('устран') || (idx === steps.length - 1 && ev.normalizedType === 'resolved')) {
-                    dotClass = 'stage-resolved';
-                } else if (lowerStage.includes('администрац') || lowerStage.includes('заявк') || lowerStage.includes('передан')) {
-                    dotClass = 'stage-admin';
-                } else if (lowerStage.includes('жкх') || lowerStage.includes('отключ') || lowerStage.includes('водоканал') || lowerStage.includes('ремонт')) {
-                    dotClass = 'stage-maintenance';
-                } else if (lowerStage.includes('азс') || lowerStage.includes('топлив') || lowerStage.includes('бензин')) {
-                    dotClass = 'stage-fuel';
-                } else if (idx === 0 && ev.normalizedType === 'waiting') {
-                    dotClass = 'stage-waiting';
-                }
+                const rawStepStatus = String(step.status || '').trim().toLowerCase();
+                const defaultColor = idx === 0 ? '#ef4444' : '#f59e0b';
+                const stepColor = HISTORY_STATUS_COLORS[rawStepStatus] || defaultColor;
 
                 const stepDiv = document.createElement('div');
                 stepDiv.className = 'timeline-step';
+                stepDiv.style.setProperty('--step-color', stepColor);
 
                 let thumbHtml = '';
                 if (step.photo) {
@@ -2692,7 +2670,7 @@
                 }
 
                 stepDiv.innerHTML = `
-                    <span class="timeline-step-dot ${dotClass}"></span>
+                    <span class="timeline-step-dot"></span>
                     <div class="timeline-step-head">
                         <span class="timeline-step-stage">${escapeHtml(step.stage)}</span>
                         <span class="timeline-step-date">${escapeHtml(step.date)}</span>
